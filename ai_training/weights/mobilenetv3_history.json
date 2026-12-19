@@ -1,0 +1,69 @@
+{
+  "architecture": "mobilenetv3",
+  "epochs": 5,
+  "num_classes": 25,
+  "class_names": [
+    "banh_bo_thot_not",
+    "banh_cong",
+    "banh_it_tran",
+    "banh_pia",
+    "banh_tam_bi",
+    "banh_tet_tra_cuon",
+    "banh_xeo_mientay",
+    "bun_ken",
+    "bun_mam",
+    "bun_nuoc_leo",
+    "ca_loc_nuong_trui",
+    "canh_chua_ca_linh",
+    "cha_lua_hai_hau",
+    "chao_ca_loc_rau_dang",
+    "che_thot_not",
+    "chuoi_nep_nuong",
+    "com_dep_khmer",
+    "com_tam_long_xuyen",
+    "goi_sau_dau",
+    "hu_tieu_my_tho",
+    "hu_tieu_sa_dec",
+    "kho_qua_ca_chao",
+    "lau_mam",
+    "mam_ba_khia",
+    "vit_nau_chao"
+  ],
+  "train_loss": [
+    1.9689,
+    0.3941,
+    0.2591,
+    0.1891,
+    0.131
+  ],
+  "train_acc_top1": [
+    44.0,
+    86.48,
+    92.38,
+    93.9,
+    95.81
+  ],
+  "val_loss": [
+    1.8308,
+    0.4663,
+    0.5661,
+    0.1602,
+    0.0335
+  ],
+  "val_acc_top1": [
+    34.0,
+    85.0,
+    87.0,
+    93.0,
+    100.0
+  ],
+  "val_acc_top3": [
+    72.0,
+    100.0,
+    99.0,
+    100.0,
+    100.0
+  ],
+  "training_time_seconds": 55.67,
+  "best_val_acc_top1": 100.0
+}

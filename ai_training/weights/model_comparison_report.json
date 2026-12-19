@@ -1,0 +1,29 @@
+[
+  {
+    "architecture": "mobilenetv3",
+    "parameters": 1543481,
+    "size_mb": 5.89,
+    "latency_ms": 9.37,
+    "top1_acc": 99.2,
+    "top3_acc": 100.0,
+    "total_test_samples": 125
+  },
+  {
+    "architecture": "resnet18",
+    "parameters": 11189337,
+    "size_mb": 42.68,
+    "latency_ms": 21.38,
+    "top1_acc": 4.0,
+    "top3_acc": 10.4,
+    "total_test_samples": 125
+  },
+  {
+    "architecture": "efficientnetb0",
+    "parameters": 4039573,
+    "size_mb": 15.41,
+    "latency_ms": 23.72,
+    "top1_acc": 4.0,
+    "top3_acc": 12.0,
+    "total_test_samples": 125
+  }
+]

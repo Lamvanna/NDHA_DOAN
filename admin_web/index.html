@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mekong Food AI - Hệ Thống Quản Trị Đồ Án Tốt Nghiệp</title>
+  <!-- Google Fonts & Font Awesome Icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <!-- Chart.js CDN for Analytics -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Custom Stylesheet -->
+  <link rel="stylesheet" href="assets/css/admin.css">
+</head>
+<body>
+
+  <!-- ================= 1. LOGIN OVERLAY ================= -->
+  <div id="login-overlay">
+    <div class="login-card">
+      <div class="login-logo">
+        <i class="fas fa-utensils"></i>
+      </div>
+      <h2>Mekong Food AI</h2>
+      <p>Hệ Thống Quản Trị Nhận Dạng Ẩm Thực ĐBSCL</p>
+      
+      <form id="login-form" onsubmit="handleLogin(event)">
+        <div class="form-group">
+          <label>Email quản trị viên</label>
+          <input type="email" id="login-email" class="form-input" value="admin@mekongfood.ai" required>
+        </div>
+        <div class="form-group">
+          <label>Mật khẩu</label>
+          <input type="password" id="login-password" class="form-input" value="Admin@123" required>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">
+          <i class="fas fa-sign-in-alt"></i> Đăng Nhập Hệ Thống
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= SIDEBAR ================= -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-logo-icon">M</div>
+      <div class="sidebar-title">
+        <h3>Mekong Food AI</h3>
+        <span>Admin Dashboard</span>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Tổng Quan</div>
+      <a class="nav-item active" data-view="view-dashboard">
+        <i class="fas fa-chart-pie"></i>
+        <span>Dashboard Thống Kê</span>
+      </a>
+      <a class="nav-item" data-view="view-reports">
+        <i class="fas fa-file-alt"></i>
+        <span>Thống Kê & Báo Cáo</span>
+      </a>
+
+      <div class="nav-section-label">Quản Lý Ẩm Thực</div>
+      <a class="nav-item" data-view="view-foods">
+        <i class="fas fa-bowl-rice"></i>
+        <span>Danh Sách Món Ăn</span>
+      </a>
+      <a class="nav-item" data-view="view-food-add">
+        <i class="fas fa-plus-circle"></i>
+        <span>Thêm Món Ăn Mới</span>
+      </a>
+      <a class="nav-item" data-view="view-categories">
+        <i class="fas fa-layer-group"></i>
+        <span>Quản Lý Danh Mục</span>
+      </a>
+      <a class="nav-item" data-view="view-provinces">
+        <i class="fas fa-map-marked-alt"></i>
+        <span>13 Tỉnh Thành ĐBSCL</span>
+      </a>
+      <a class="nav-item" data-view="view-images">
+        <i class="fas fa-images"></i>
+        <span>Quản Lý Hình Ảnh</span>
+      </a>
+      <a class="nav-item" data-view="view-ingredients">
+        <i class="fas fa-carrot"></i>
+        <span>Quản Lý Nguyên Liệu</span>
+      </a>
+
+      <div class="nav-section-label">Trí Tuệ Nhân Tạo (AI)</div>
+      <a class="nav-item" data-view="view-recognitions">
+        <i class="fas fa-camera-retro"></i>
+        <span>Lịch Sử Nhận Dạng</span>
+      </a>
+      <a class="nav-item" data-view="view-ai-models">
+        <i class="fas fa-brain"></i>
+        <span>Quản Lý Mô Hình AI</span>
+      </a>
+      <a class="nav-item" data-view="view-ai-evaluation">
+        <i class="fas fa-balance-scale"></i>
+        <span>Đánh Giá So Sánh AI</span>
+      </a>
+
+      <div class="nav-section-label">Người Dùng & Hệ Thống</div>
+      <a class="nav-item" data-view="view-users">
+        <i class="fas fa-users"></i>
+        <span>Quản Lý Người Dùng</span>
+      </a>
+      <a class="nav-item" data-view="view-feedbacks">
+        <i class="fas fa-comments"></i>
+        <span>Phản Hồi & Đánh Giá</span>
+      </a>
+      <a class="nav-item" data-view="view-settings">
+        <i class="fas fa-sliders-h"></i>
+        <span>Cài Đặt Hệ Thống</span>
+      </a>
+      <a class="nav-item" data-view="view-profile">
+        <i class="fas fa-user-shield"></i>
+        <span>Hồ Sơ Quản Trị</span>
+      </a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="user-mini">
+        <div class="avatar-circle">A</div>
+        <div>
+          <div id="admin-display-name" style="font-size: 13px; font-weight: 600;">Admin</div>
+          <div id="admin-email" style="font-size: 11px; color: #888;">admin@mekongfood.ai</div>
+        </div>
+      </div>
+      <button class="btn btn-outline btn-sm" onclick="handleLogout()" title="Đăng xuất">
+        <i class="fas fa-sign-out-alt"></i>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ================= MAIN CONTENT ================= -->
+  <main class="main-layout">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h2 id="current-view-title">Dashboard Thống Kê</h2>
+      </div>
+      <div class="topbar-right">
+        <span class="badge badge-success"><i class="fas fa-wifi"></i> API Connected</span>
+        <button class="btn btn-outline btn-sm" onclick="location.reload()">
+          <i class="fas fa-sync-alt"></i> Làm mới
+        </button>
+      </div>
+    </header>
+
+    <div class="content-area">
+
+      <!-- ================= SCREEN 2: DASHBOARD THỐNG KÊ ================= -->
+      <section id="view-dashboard" class="admin-view active">
+        <!-- 4 Stat Cards -->
+        <div class="stat-grid">
+          <div class="stat-card">
+            <div class="stat-icon green"><i class="fas fa-bowl-rice"></i></div>
+            <div class="stat-info">
+              <h4>Tổng số món ăn</h4>
+              <div id="stat-total-foods" class="stat-value">25</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon orange"><i class="fas fa-users"></i></div>
+            <div class="stat-info">
+              <h4>Tổng người dùng</h4>
+              <div id="stat-total-users" class="stat-value">2</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon brown"><i class="fas fa-camera"></i></div>
+            <div class="stat-info">
+              <h4>Lượt nhận dạng</h4>
+              <div id="stat-total-recog" class="stat-value">85</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon blue"><i class="fas fa-check-double"></i></div>
+            <div class="stat-info">
+              <h4>Tỷ lệ chính xác</h4>
+              <div id="stat-success-rate" class="stat-value">95.3%</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2 Biểu đồ thống kê chính -->
+        <div class="chart-grid">
+          <div class="card">
+            <div class="card-header">
+              <h3><i class="fas fa-chart-line text-success"></i> Tần Suất Nhận Dạng Theo Thời Gian</h3>
+              <small class="text-muted">7 ngày gần nhất</small>
+            </div>
+            <canvas id="chart-activity" height="110"></canvas>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3><i class="fas fa-chart-pie text-warning"></i> Phân Bố Theo Danh Mục</h3>
+            </div>
+            <canvas id="chart-categories" height="180"></canvas>
+          </div>
+        </div>
+
+        <!-- Bảng Top món ăn nhận dạng nhiều nhất -->
+        <div class="card">
+          <div class="card-header">
+            <h3><i class="fas fa-fire text-danger"></i> Các Món Ăn Được Nhận Dạng Nhiều Nhất</h3>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Thứ hạng</th>
+                  <th>Tên món ăn</th>
+                  <th>Nhãn AI</th>
+                  <th>Lượt nhận dạng</th>
+                  <th>Lượt xem</th>
+                </tr>
+              </thead>
+              <tbody id="top-foods-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= SCREEN 3: QUẢN LÝ MÓN ĂN ================= -->
+      <section id="view-foods" class="admin-view">
+        <div class="card">
+          <div class="card-header">
+            <h3>Danh Sách Món Ăn Đặc Sản Mekong & Khmer</h3>
+            <div style="display: flex; gap: 10px;">
+              <input type="text" id="food-search-input" class="form-input" placeholder="Tìm theo tên, nhãn..." oninput="filterFoodsTable()" style="width: 240px;">
+              <button class="btn btn-primary btn-sm" onclick="switchView('view-food-add')">
+                <i class="fas fa-plus"></i> Thêm món ăn
+              </button>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Ảnh</th>
+                  <th>Tên món ăn</th>
+                  <th>Nhãn AI</th>
+                  <th>Danh mục</th>
+                  <th>Địa phương</th>
+                  <th>Đặc trưng</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="foods-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= SCREEN 4: THÊM MÓN ĂN ================= -->
+      <section id="view-food-add" class="admin-view">
+        <div class="card" style="max-width: 800px; margin: 0 auto;">
+          <div class="card-header">
+            <h3>Thêm Món Ăn Đặc Sản Mới Vào Hệ Thống</h3>
+          </div>
+          <form id="form-add-food" onsubmit="handleCreateFood(event)">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+              <div class="form-group">
+                <label>Tên món ăn tiếng Việt *</label>
+                <input type="text" id="new-food-name" class="form-input" required placeholder="VD: Bún Cá Châu Đốc">
+              </div>
+              <div class="form-group">
+                <label>Tên tiếng Khmer (nếu có)</label>
+                <input type="text" id="new-food-khmer" class="form-input" placeholder="VD: Num Banh Chok Trey">
+              </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+              <div class="form-group">
+                <label>Slug định danh URL *</label>
+                <input type="text" id="new-food-slug" class="form-input" required placeholder="bun-ca-chau-doc">
+              </div>
+              <div class="form-group">
+                <label>Nhãn nhận dạng AI (Class Label) *</label>
+                <input type="text" id="new-food-label" class="form-input" required placeholder="bun_ca_chau_doc">
+              </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+              <div class="form-group">
+                <label>Danh mục ẩm thực *</label>
+                <select id="new-food-category" class="form-select" required>
+                  <option value="1">Món Bún & Nước Dùng</option>
+                  <option value="2">Bánh Dân Gian</option>
+                  <option value="3">Đặc Sản Khmer Nam Bộ</option>
+                  <option value="4">Món Lẩu & Canh Đồng</option>
+                  <option value="5">Món Nướng & Dân Dã</option>
+                  <option value="6">Chè & Món Tráng Miệng</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Tỉnh thành ĐBSCL *</label>
+                <select id="new-food-province" class="form-select" required>
+                  <option value="1">Sóc Trăng</option>
+                  <option value="2">Trà Vinh</option>
+                  <option value="3">An Giang</option>
+                  <option value="4">Cần Thơ</option>
+                  <option value="5">Đồng Tháp</option>
+                  <option value="6">Tiền Giang</option>
+                  <option value="7">Kiên Giang</option>
+                  <option value="8">Bạc Liêu</option>
+                  <option value="9">Cà Mau</option>
+                  <option value="10">Bến Tre</option>
+                  <option value="11">Vĩnh Long</option>
+                  <option value="12">Hậu Giang</option>
+                  <option value="13">Long An</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Mô tả ngắn gọn *</label>
+              <textarea id="new-food-short" class="form-textarea" rows="2" required placeholder="Tóm tắt đặc điểm nổi bật..."></textarea>
+            </div>
+
+            <div class="form-group">
+              <label>Mô tả chi tiết *</label>
+              <textarea id="new-food-desc" class="form-textarea" rows="4" required placeholder="Mô tả nguyên liệu, hương vị..."></textarea>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+              <div class="form-group">
+                <label>Đặc trưng hương vị</label>
+                <input type="text" id="new-food-flavor" class="form-input" placeholder="Vị ngọt béo, chua thanh...">
+              </div>
+              <div class="form-group">
+                <label>Mức giá tham khảo</label>
+                <input type="text" id="new-food-price" class="form-input" placeholder="30.000 - 50.000 VNĐ">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Nguồn gốc & Lịch sử món ăn</label>
+              <textarea id="new-food-origin" class="form-textarea" rows="2"></textarea>
+            </div>
+
+            <div class="form-group">
+              <label>Giá trị văn hóa truyền thống</label>
+              <textarea id="new-food-culture" class="form-textarea" rows="2"></textarea>
+            </div>
+
+            <div class="form-group">
+              <label>Hướng dẫn cách chế biến</label>
+              <textarea id="new-food-cooking" class="form-textarea" rows="3"></textarea>
+            </div>
+
+            <div style="display: flex; gap: 24px; margin-bottom: 20px;">
+              <label><input type="checkbox" id="new-food-is-khmer"> Là món ăn Khmer Nam Bộ</label>
+              <label><input type="checkbox" id="new-food-is-featured"> Đánh dấu món ăn nổi bật</label>
+            </div>
+
+            <div style="display: flex; gap: 12px;">
+              <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Lưu món ăn</button>
+              <button type="button" class="btn btn-outline" onclick="switchView('view-foods')">Hủy bỏ</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- ================= SCREEN 7: QUẢN LÝ DANH MỤC ================= -->
+      <section id="view-categories" class="admin-view">
+        <div class="card">
+          <div class="card-header">
+            <h3>Danh Mục Ẩm Thực Đồng Bằng Sông Cửu Long</h3>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Tên danh mục</th>
+                  <th>Slug</th>
+                  <th>Icon đại diện</th>
+                  <th>Số lượng món</th>
+                </tr>
+              </thead>
+              <tbody id="categories-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= SCREEN 8: QUẢN LÝ ĐỊA PHƯƠNG ================= -->
+      <section id="view-provinces" class="admin-view">
+        <div class="card">
+          <div class="card-header">
+            <h3>13 Tỉnh Thành Vùng Đồng Bằng Sông Cửu Long</h3>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Tỉnh thành</th>
+                  <th>Vùng địa lý</th>
+                  <th>Tổng quan văn hóa ẩm thực</th>
+                  <th>Số lượng đặc sản</th>
+                </tr>
+              </thead>
+              <tbody id="provinces-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= SCREEN 9: QUẢN LÝ HÌNH ẢNH ================= -->
+      <section id="view-images" class="admin-view">
+        <div class="card">
+          <div class="card-header">
+            <h3>Thư Viện Hình Ảnh Ẩm Thực Mekong Food</h3>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px;" id="images-gallery">
+            <div style="border-radius: 8px; overflow: hidden; border: 1px solid #E2E8F0; text-align: center; padding: 10px;">
+              <img src="/uploads/foods/banh-cong-soc-trang.jpg" style="width: 100%; height: 120px; object-fit: cover; border-radius: 6px;">
+              <p style="font-size: 12px; font-weight: 600; margin-top: 6px;">Bánh Cống Sóc Trăng</p>
+            </div>
+            <div style="border-radius: 8px; overflow: hidden; border: 1px solid #E2E8F0; text-align: center; padding: 10px;">
+              <img src="/uploads/foods/bun-nuoc-leo-soc-trang.jpg" style="width: 100%; height: 120px; object-fit: cover; border-radius: 6px;">
+              <p style="font-size: 12px; font-weight: 600; margin-top: 6px;">Bún Nước Lèo</p>
+            </div>
+            <div style="border-radius: 8px; overflow: hidden; border: 1px solid #E2E8F0; text-align: center; padding: 10px;">
+              <img src="/uploads/foods/banh-pia-soc-trang.jpg" style="width: 100%; height: 120px; object-fit: cover; border-radius: 6px;">
+              <p style="font-size: 12px; font-weight: 600; margin-top: 6px;">Bánh Pía</p>
+            </div>
+            <div style="border-radius: 8px; overflow: hidden; border: 1px solid #E2E8F0; text-align: center; padding: 10px;">
+              <img src="/uploads/foods/banh-tet-tra-cuon-tra-vinh.jpg" style="width: 100%; height: 120px; object-fit: cover; border-radius: 6px;">
+              <p style="font-size: 12px; font-weight: 600; margin-top: 6px;">Bánh Tét Trà Cuôn</p>
+            </div>
+            <div style="border-radius: 8px; overflow: hidden; border: 1px solid #E2E8F0; text-align: center; padding: 10px;">
+              <img src="/uploads/foods/com-dep-khmer-om-bok.jpg" style="width: 100%; height: 120px; object-fit: cover; border-radius: 6px;">
+              <p style="font-size: 12px; font-weight: 600; margin-top: 6px;">Cốm Dẹp Om Bok</p>
+            </div>
+            <div style="border-radius: 8px; overflow: hidden; border: 1px solid #E2E8F0; text-align: center; padding: 10px;">
+              <img src="/uploads/foods/lau-mam-can-tho.jpg" style="width: 100%; height: 120px; object-fit: cover; border-radius: 6px;">
+              <p style="font-size: 12px; font-weight: 600; margin-top: 6px;">Lẩu Mắm Cần Thơ</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= SCREEN 10: QUẢN LÝ NGUYÊN LIỆU ================= -->
+      <section id="view-ingredients" class="admin-view">
+        <div class="card">
+          <div class="card-header">
+            <h3>Danh Sách Nguyên Liệu Đặc Trưng Miền Tây & Khmer</h3>
+          </div>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Tên nguyên liệu</th>
+                <th>Phân loại</th>
+                <th>Mô tả đặc trưng</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>#1</td>
+                <td><strong>Mắm Bò Hóc (Prohok)</strong></td>
+                <td><span class="badge badge-khmer">Gia vị mắm</span></td>
+                <td>Mắm cá lên men cổ truyền của đồng bào Khmer Nam Bộ</td>
+              </tr>
+              <tr>
+                <td>#2</td>
+                <td><strong>Củ Ngải Bún</strong></td>
+                <td><span class="badge badge-success">Thảo mộc</span></td>
+                <td>Hương thơm the mát giải mùi tanh cho bún nước lèo</td>
+              </tr>
+              <tr>
+                <td>#3</td>
+                <td><strong>Đường Thốt Nốt</strong></td>
+                <td><span class="badge badge-warning">Gia vị ngọt</span></td>
+                <td>Nấu từ mật hoa cây thốt nốt Bảy Núi An Giang</td>
+              </tr>
+              <tr>
+                <td>#4</td>
+                <td><strong>Bông Điên Điển</strong></td>
+                <td><span class="badge badge-secondary">Rau đồng</span></td>
+                <td>Loài hoa dại màu vàng rực rỡ đặc trưng mùa nước nổi</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ================= SCREEN 11: QUẢN LÝ NGƯỜI DÙNG ================= -->
+      <section id="view-users" class="admin-view">
+        <div class="card">
+          <div class="card-header">
+            <h3>Quản Lý Tài Khoản Người Dùng</h3>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Họ và tên</th>
+                  <th>Email</th>
+                  <th>Vai trò</th>
+                  <th>Trạng thái</th>
+                  <th>Ngày tạo</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="users-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= SCREEN 12: LỊCH SỬ NHẬN DẠNG ================= -->
+      <section id="view-recognitions" class="admin-view">
+        <div class="card">
+          <div class="card-header">
+            <h3>Nhật Ký Lịch Sử Nhận Dạng Ẩm Thực (Live AI Logs)</h3>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Mã</th>
+                  <th>Hình ảnh</th>
+                  <th>Món ăn dự đoán</th>
+                  <th>Độ tin cậy</th>
+                  <th>Độ trễ</th>
+                  <th>Trạng thái</th>
+                  <th>Thời gian</th>
+                </tr>
+              </thead>
+              <tbody id="recognitions-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= SCREEN 13: QUẢN LÝ MÔ HÌNH AI ================= -->
+      <section id="view-ai-models" class="admin-view">
+        <div class="card">
+          <div class="card-header">
+            <h3>Danh Sách & Phiên Bản Mô Hình Deep Learning</h3>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Tên mô hình</th>
+                  <th>Kiến trúc</th>
+                  <th>Phiên bản</th>
+                  <th>Độ chính xác Top-1</th>
+                  <th>Độ chính xác Top-3</th>
+                  <th>Kích thước file</th>
+                  <th>Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody id="ai-models-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= SCREEN 14: ĐÁNH GIÁ MÔ HÌNH AI ================= -->
+      <section id="view-ai-evaluation" class="admin-view">
+        <div class="card">
+          <div class="card-header">
+            <h3><i class="fas fa-balance-scale"></i> So Sánh Đánh Giá Thực Nghiệm (MobileNetV3 vs ResNet-18 vs EfficientNet-B0)</h3>
+            <small class="text-muted">Đánh giá trên tập dữ liệu ẩm thực ĐBSCL (25 lớp)</small>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+            <div>
+              <h4 style="font-size: 13px; margin-bottom: 10px; color: var(--primary); font-weight: 700;">So sánh Độ chính xác Top-1 và Top-3 (%)</h4>
+              <canvas id="chart-eval-accuracy" height="150"></canvas>
+            </div>
+            <div>
+              <h4 style="font-size: 13px; margin-bottom: 10px; color: #1976D2;">So sánh Độ trễ xử lý (ms) & Kích thước (MB)</h4>
+              <canvas id="chart-eval-latency" height="150"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= SCREEN 15: THỐNG KÊ & BÁO CÁO ================= -->
+      <section id="view-reports" class="admin-view">
+        <div class="card">
+          <div class="card-header">
+            <h3>Báo Cáo Nghiên Cứu & Thống Kê Đồ Án Tốt Nghiệp</h3>
+          </div>
+          <div style="background: #F8FAFC; padding: 18px; border-radius: 8px; font-size: 13.5px; line-height: 1.6;">
+            <p><strong>Đề tài:</strong> Xây dựng ứng dụng nhận dạng và giới thiệu món ăn địa phương từ hình ảnh sử dụng thị giác máy tính.</p>
+            <p><strong>Phạm vi nghiên cứu:</strong> 25 món ăn đặc sản tiêu biểu vùng Đồng bằng sông Cửu Long & di sản ẩm thực Khmer Nam Bộ.</p>
+            <p><strong>Mô hình tối ưu lựa chọn:</strong> MobileNetV3-Small (Kích thước: 5.89MB, Độ trễ: 9.37ms/ảnh, Top-1 Acc: 99.2%, Top-3 Acc: 100%).</p>
+            <p><strong>Kết luận thực nghiệm:</strong> MobileNetV3 vượt trội về tính gọn nhẹ và tốc độ suy luận trên thiết bị di động so với ResNet-18 (42.68MB, 21.38ms) và EfficientNet-B0 (15.41MB, 23.72ms).</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= SCREEN 16: CÀI ĐẶT HỆ THỐNG ================= -->
+      <section id="view-settings" class="admin-view">
+        <div class="card" style="max-width: 600px;">
+          <div class="card-header">
+            <h3>Cấu Hình Tham Số Hệ Thống & AI</h3>
+          </div>
+          <div class="form-group">
+            <label>Ngưỡng tin cậy nhận dạng tối thiểu (Confidence Threshold)</label>
+            <input type="number" class="form-input" value="0.35" step="0.05" min="0.1" max="0.9">
+            <small class="text-muted">Các dự đoán dưới ngưỡng này sẽ kích hoạt màn hình 'Không nhận dạng được' để người dùng chụp lại.</small>
+          </div>
+          <div class="form-group">
+            <label>Số lượng Top-K kết quả trả về</label>
+            <input type="number" class="form-input" value="3" readonly>
+          </div>
+          <div class="form-group">
+            <label>Chế độ bảo trì hệ thống</label>
+            <select class="form-select">
+              <option value="false">Hoạt động bình thường</option>
+              <option value="true">Bảo trì nâng cấp</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" onclick="showToast('Đã lưu cấu hình hệ thống!')">Lưu thiết lập</button>
+        </div>
+      </section>
+
+      <!-- ================= SCREEN 17: HỒ SƠ QUẢN TRỊ ================= -->
+      <section id="view-profile" class="admin-view">
+        <div class="card" style="max-width: 500px;">
+          <div class="card-header">
+            <h3>Thông Tin Tài Khoản Quản Trị</h3>
+          </div>
+          <div class="form-group">
+            <label>Họ và tên</label>
+            <input type="text" class="form-input" value="Quản Trị Viên Mekong Food" id="profile-name">
+          </div>
+          <div class="form-group">
+            <label>Email liên hệ</label>
+            <input type="email" class="form-input" value="admin@mekongfood.ai" readonly>
+          </div>
+          <div class="form-group">
+            <label>Vai trò</label>
+            <input type="text" class="form-input" value="Super Administrator" readonly>
+          </div>
+          <button class="btn btn-primary" onclick="showToast('Đã cập nhật hồ sơ quản trị!')">Cập nhật hồ sơ</button>
+        </div>
+      </section>
+
+      <!-- FEEDBACKS VIEW -->
+      <section id="view-feedbacks" class="admin-view">
+        <div class="card">
+          <div class="card-header">
+            <h3>Ý Kiến Phản Hồi Từ Người Dùng</h3>
+          </div>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Chủ đề</th>
+                <th>Đánh giá</th>
+                <th>Nội dung</th>
+                <th>Email</th>
+                <th>Ngày gửi</th>
+              </tr>
+            </thead>
+            <tbody id="feedbacks-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ================= FOOD DETAIL MODAL ================= -->
+  <div id="modal-food-detail" class="modal-overlay">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="modal-food-title">Chi Tiết Món Ăn</h3>
+        <button class="close-btn" onclick="closeModal('modal-food-detail')">&times;</button>
+      </div>
+      <div id="modal-food-detail-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container"></div>
+
+  <!-- Main JavaScript Logic -->
+  <script src="assets/js/admin.js"></script>
+</body>
+</html>

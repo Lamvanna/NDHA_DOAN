@@ -1,0 +1,229 @@
+{
+  "classes": [
+    {
+      "id": 1,
+      "label": "banh_cong",
+      "name_vn": "Bánh Cống Sóc Trăng",
+      "name_khmer": "Nhum Cong",
+      "province": "Sóc Trăng",
+      "category": "Bánh Dân Gian",
+      "slug": "banh-cong-soc-trang"
+    },
+    {
+      "id": 2,
+      "label": "bun_nuoc_leo",
+      "name_vn": "Bún Nước Lèo Sóc Trăng",
+      "name_khmer": "Num Banh Chok",
+      "province": "Sóc Trăng",
+      "category": "Món Bún & Nước Dùng",
+      "slug": "bun-nuoc-leo-soc-trang"
+    },
+    {
+      "id": 3,
+      "label": "banh_pia",
+      "name_vn": "Bánh Pía Sóc Trăng",
+      "name_khmer": "Banh Pia",
+      "province": "Sóc Trăng",
+      "category": "Chè & Món Tráng Miệng",
+      "slug": "banh-pia-soc-trang"
+    },
+    {
+      "id": 4,
+      "label": "bun_mam",
+      "name_vn": "Bún Mắm Miền Tây",
+      "name_khmer": "Bun Mam",
+      "province": "Cần Thơ",
+      "category": "Món Bún & Nước Dùng",
+      "slug": "bun-mam-mien-tay"
+    },
+    {
+      "id": 5,
+      "label": "lau_mam",
+      "name_vn": "Lẩu Mắm Cần Thơ",
+      "name_khmer": "Lau Mam",
+      "province": "Cần Thơ",
+      "category": "Món Lẩu & Canh Đồng",
+      "slug": "lau-mam-can-tho"
+    },
+    {
+      "id": 6,
+      "label": "banh_xeo_mientay",
+      "name_vn": "Bánh Xèo Miền Tây",
+      "name_khmer": "Banh Xeo",
+      "province": "Bến Tre",
+      "category": "Bánh Dân Gian",
+      "slug": "banh-xeo-mien-tay"
+    },
+    {
+      "id": 7,
+      "label": "banh_tet_tra_cuon",
+      "name_vn": "Bánh Tét Trà Cuôn Trà Vinh",
+      "name_khmer": "Num Tet Tra Cuon",
+      "province": "Trà Vinh",
+      "category": "Bánh Dân Gian",
+      "slug": "banh-tet-tra-cuon-tra-vinh"
+    },
+    {
+      "id": 8,
+      "label": "hu_tieu_sa_dec",
+      "name_vn": "Hủ Tiếu Sa Đéc Đồng Tháp",
+      "name_khmer": "Hu Tieu Sa Dec",
+      "province": "Đồng Tháp",
+      "category": "Món Bún & Nước Dùng",
+      "slug": "hu-tieu-sa-dec"
+    },
+    {
+      "id": 9,
+      "label": "hu_tieu_my_tho",
+      "name_vn": "Hủ Tiếu Mỹ Tho Tiền Giang",
+      "name_khmer": "Hu Tieu My Tho",
+      "province": "Tiền Giang",
+      "category": "Món Bún & Nước Dùng",
+      "slug": "hu-tieu-my-tho"
+    },
+    {
+      "id": 10,
+      "label": "com_tam_long_xuyen",
+      "name_vn": "Cơm Tấm Long Xuyên An Giang",
+      "name_khmer": "Com Tam Long Xuyen",
+      "province": "An Giang",
+      "category": "Bánh Dân Gian",
+      "slug": "com-tam-long-xuyen"
+    },
+    {
+      "id": 11,
+      "label": "banh_tam_bi",
+      "name_vn": "Bánh Tằm Bì Bạc Liêu",
+      "name_khmer": "Banh Tam Bi",
+      "province": "Bạc Liêu",
+      "category": "Bánh Dân Gian",
+      "slug": "banh-tam-bi-bac-lieu"
+    },
+    {
+      "id": 12,
+      "label": "bun_ken",
+      "name_vn": "Bún Kèn Kiên Giang",
+      "name_khmer": "Num Ken",
+      "province": "Kiên Giang",
+      "category": "Món Bún & Nước Dùng",
+      "slug": "bun-ken-kien-giang"
+    },
+    {
+      "id": 13,
+      "label": "com_dep_khmer",
+      "name_vn": "Cốm Dẹp Khmer (Om Bok)",
+      "name_khmer": "Om Bok",
+      "province": "Trà Vinh",
+      "category": "Đặc Sản Khmer Nam Bộ",
+      "slug": "com-dep-khmer-om-bok"
+    },
+    {
+      "id": 14,
+      "label": "canh_chua_ca_linh",
+      "name_vn": "Canh Chua Cá Linh Bông Điên Điển",
+      "name_khmer": "Samlar Machu Trai Linh",
+      "province": "Đồng Tháp",
+      "category": "Món Lẩu & Canh Đồng",
+      "slug": "canh-chua-ca-linh-bong-dien-dien"
+    },
+    {
+      "id": 15,
+      "label": "ca_loc_nuong_trui",
+      "name_vn": "Cá Lóc Nướng Trui Rơm",
+      "name_khmer": "Trei Dot Rom",
+      "province": "Đồng Tháp",
+      "category": "Món Nướng & Dân Dã",
+      "slug": "ca-loc-nuong-trui-rom"
+    },
+    {
+      "id": 16,
+      "label": "banh_bo_thot_not",
+      "name_vn": "Bánh Bò Thốt Nốt An Giang",
+      "name_khmer": "Num Krouch Thnot",
+      "province": "An Giang",
+      "category": "Chè & Món Tráng Miệng",
+      "slug": "banh-bo-thot-not-an-giang"
+    },
+    {
+      "id": 17,
+      "label": "che_thot_not",
+      "name_vn": "Chè Thốt Nốt An Giang",
+      "name_khmer": "Bang-aem Thnot",
+      "province": "An Giang",
+      "category": "Chè & Món Tráng Miệng",
+      "slug": "che-thot-not-an-giang"
+    },
+    {
+      "id": 18,
+      "label": "goi_sau_dau",
+      "name_vn": "Gỏi Sầu Đâu Khô Cá Sặc",
+      "name_khmer": "Nhoam Sdao",
+      "province": "An Giang",
+      "category": "Bánh Dân Gian",
+      "slug": "goi-sau-dau-kho-ca-sac"
+    },
+    {
+      "id": 19,
+      "label": "cha_lua_hai_hau",
+      "name_vn": "Chả Lụa Miền Tây",
+      "name_khmer": "Gio Lua Mien Tay",
+      "province": "Long An",
+      "category": "Bánh Dân Gian",
+      "slug": "cha-lua-mien-tay"
+    },
+    {
+      "id": 20,
+      "label": "chao_ca_loc_rau_dang",
+      "name_vn": "Cháo Cá Lóc Rau Đắng",
+      "name_khmer": "Chao Ca Loc Rau Dang",
+      "province": "Hậu Giang",
+      "category": "Món Bún & Nước Dùng",
+      "slug": "chao-ca-loc-rau-dang"
+    },
+    {
+      "id": 21,
+      "label": "banh_it_tran",
+      "name_vn": "Bánh Ít Trần Miền Tây",
+      "name_khmer": "Num Bort Chenh",
+      "province": "Vĩnh Long",
+      "category": "Bánh Dân Gian",
+      "slug": "banh-it-tran-mien-tay"
+    },
+    {
+      "id": 22,
+      "label": "vit_nau_chao",
+      "name_vn": "Vịt Nấu Chao Cần Thơ",
+      "name_khmer": "Vit Nau Chao Can Tho",
+      "province": "Cần Thơ",
+      "category": "Món Lẩu & Canh Đồng",
+      "slug": "vit-nau-chao-can-tho"
+    },
+    {
+      "id": 23,
+      "label": "kho_qua_ca_chao",
+      "name_vn": "Cá Kho Tộ Miền Tây",
+      "name_khmer": "Trei Kho To",
+      "province": "Bến Tre",
+      "category": "Món Nướng & Dân Dã",
+      "slug": "ca-kho-to-mien-tay"
+    },
+    {
+      "id": 24,
+      "label": "mam_ba_khia",
+      "name_vn": "Mắm Ba Khía Rạch Gốc Cà Mau",
+      "name_khmer": "Kdam Prohok Rach Goc",
+      "province": "Cà Mau",
+      "category": "Bánh Dân Gian",
+      "slug": "mam-ba-khia-rach-goc-ca-mau"
+    },
+    {
+      "id": 25,
+      "label": "chuoi_nep_nuong",
+      "name_vn": "Chuối Nếp Nướng Nước Cốt Dừa",
+      "name_khmer": "Chek Ang Num",
+      "province": "Vĩnh Long",
+      "category": "Chè & Món Tráng Miệng",
+      "slug": "chuoi-nep-nuong-nuoc-cot-dua"
+    }
+  ]
+}

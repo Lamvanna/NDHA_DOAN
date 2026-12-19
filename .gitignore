@@ -1,0 +1,43 @@
+# Environment & Secrets (NEVER commit real .env files)
+.env
+.env.*
+!.env.example
+!backend/.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# Local SQLite databases & logs
+*.db
+*.sqlite
+*.sqlite3
+*.log
+
+# Runtime AI recognition uploads (keep folder via .gitkeep, keep curated foods/ & provinces/)
+backend/uploads/recognition/*
+!backend/uploads/recognition/.gitkeep
+backend/uploads/test_sample.jpg
+
+# Flutter & Mobile build outputs
+mobile_app/build/
+mobile_app/.dart_tool/
+mobile_app/.flutter-plugins
+mobile_app/.flutter-plugins-dependencies
+mobile_app/.packages
+mobile_app/android/.gradle/
+mobile_app/android/local.properties
+mobile_app/android/app/debug/
+mobile_app/android/app/profile/
+mobile_app/android/app/release/
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
