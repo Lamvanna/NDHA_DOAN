@@ -2,11 +2,10 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 class ApiConstants {
-  // Điền URL Render sau khi deploy (ví dụ: 'https://mekong-food-ai.onrender.com')
-  // hoặc truyền lúc build/chạy: --dart-define=API_ORIGIN=https://...
+  // Mặc định trỏ thẳng về server Render cloud (có thể ghi đè bằng --dart-define=API_ORIGIN=...)
   static const String productionOrigin = String.fromEnvironment(
     'API_ORIGIN',
-    defaultValue: '',
+    defaultValue: 'https://ndha-doan.onrender.com',
   );
 
   static String get serverOrigin {
