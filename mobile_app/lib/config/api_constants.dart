@@ -2,24 +2,23 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 class ApiConstants {
-  // Base server URL
-  static String get baseUrl {
-    if (kIsWeb) {
-      return 'http://localhost:8000/api';
-    } else if (Platform.isAndroid) {
-      // 10.0.2.2 connects to host computer localhost in Android Emulator
-      return 'http://10.0.2.2:8000/api';
-    } else {
-      // iOS Simulator, macOS, Windows desktop
-      return 'http://127.0.0.1:8000/api';
-    }
-  }
+  // Điền URL Render sau khi deploy (ví dụ: 'https://mekong-food-ai.onrender.com')
+  // hoặc truyền lúc build/chạy: --dart-define=API_ORIGIN=https://...
+  static const String productionOrigin = String.fromEnvironment(
+    'API_ORIGIN',
+    defaultValue: '',
+  );
 
   static String get serverOrigin {
+    final trimmed = productionOrigin.trim().replaceAll(RegExp(r'/+$'), '');
+    if (trimmed.isNotEmpty) return trimmed;
     if (kIsWeb) return 'http://localhost:8000';
     if (Platform.isAndroid) return 'http://10.0.2.2:8000';
     return 'http://127.0.0.1:8000';
   }
+
+  // Base server URL
+  static String get baseUrl => '$serverOrigin/api';
 
   // Auth endpoints
   static const String login = '/auth/login';

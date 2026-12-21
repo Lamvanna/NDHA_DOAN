@@ -4,9 +4,14 @@
  * Powers all 17 admin screens, Chart.js visualizations, and AI model evaluation.
  */
 
-const API_BASE = window.location.origin.includes('8000')
-  ? '/api'
-  : 'http://localhost:8000/api';
+const isLocalStaticPreview =
+  window.location.protocol === 'file:' ||
+  ((window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') &&
+    window.location.port !== '8000');
+
+const API_BASE = isLocalStaticPreview
+  ? 'http://localhost:8000/api'
+  : '/api';
 
 let authToken = localStorage.getItem('mekong_admin_token') || '';
 let currentUser = JSON.parse(localStorage.getItem('mekong_admin_user') || 'null');
