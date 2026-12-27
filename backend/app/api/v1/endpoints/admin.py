@@ -17,7 +17,8 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func, desc
 from app.db.session import get_db
 from app.models.models import (
-    User, Food, Category, Province, RecognitionHistory, AIModel, Feedback
+    User, Food, Category, Province, FoodImage, Ingredient, FoodIngredient,
+    RecognitionHistory, AIModel, Feedback
 )
 from app.schemas.schemas import AdminDashboardStats, AIModelItem, UserProfile
 from app.api.deps import get_current_admin
@@ -191,3 +192,64 @@ def get_all_recognitions(
             "created_at": r.created_at.strftime("%Y-%m-%d %H:%M:%S") if r.created_at else ""
         })
     return result
+
+
+@router.get("/ingredients")
+def get_all_ingredients(
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin)
+):
+    """Danh sách toàn bộ nguyên liệu kèm số món sử dụng."""
+    ingredients = db.query(Ingredient).order_by(Ingredient.id.asc()).all()
+    counts = dict(
+        db.query(FoodIngredient.ingredient_id, func.count(FoodIngredient.food_id))
+        .group_by(FoodIngredient.ingredient_id)
+        .all()
+    )
+    return [
+        {
+            "id": ing.id,
+            "name": ing.name,
+            "type": ing.type or "Khác",
+            "description": ing.description or "",
+            "foods_count": counts.get(ing.id, 0),
+        }
+        for ing in ingredients
+    ]
+
+
+@router.get("/images")
+def get_all_images(
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin)
+):
+    """Thư viện toàn bộ hình ảnh món ăn và tỉnh thành trong hệ thống."""
+    food_imgs = (
+        db.query(FoodImage, Food.name, Food.slug)
+        .join(Food, FoodImage.food_id == Food.id)
+        .order_by(Food.id.asc(), FoodImage.is_primary.desc(), FoodImage.id.asc())
+        .all()
+    )
+    provinces = db.query(Province).order_by(Province.id.asc()).all()
+
+    items = [
+        {
+            "id": img.id,
+            "group": "food",
+            "title": food_name,
+            "subtitle": img.caption or ("Ảnh đại diện chính" if img.is_primary else "Ảnh món ăn"),
+            "image_url": img.image_url,
+            "is_primary": img.is_primary,
+        }
+        for img, food_name, _ in food_imgs
+    ]
+    for p in provinces:
+        items.append({
+            "id": f"prov_{p.id}",
+            "group": "province",
+            "title": p.name,
+            "subtitle": p.region or "Đồng bằng sông Cửu Long",
+            "image_url": f"/uploads/provinces/{p.slug}.jpg",
+            "is_primary": True,
+        })
+    return items
