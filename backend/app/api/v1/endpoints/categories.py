@@ -68,3 +68,63 @@ def create_category(
         description=cat.description,
         foods_count=0
     )
+
+
+@router.put("/{id}", response_model=CategoryResponse)
+def update_category(
+    id: int,
+    cat_in: CategoryBase,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin)
+):
+    """Cập nhật danh mục ẩm thực (Admin)."""
+    cat = db.query(Category).filter(Category.id == id).first()
+    if not cat:
+        raise HTTPException(status_code=404, detail="Không tìm thấy danh mục.")
+
+    duplicate = db.query(Category).filter(
+        Category.id != id,
+        or_(Category.slug == cat_in.slug, Category.name == cat_in.name)
+    ).first()
+    if duplicate:
+        raise HTTPException(status_code=400, detail="Tên hoặc slug danh mục đã tồn tại.")
+
+    cat.name = cat_in.name
+    cat.slug = cat_in.slug
+    cat.icon = cat_in.icon
+    cat.description = cat_in.description
+    db.commit()
+    db.refresh(cat)
+
+    foods_count = db.query(func.count(Food.id)).filter(Food.category_id == cat.id).scalar() or 0
+    return CategoryResponse(
+        id=cat.id,
+        name=cat.name,
+        slug=cat.slug,
+        icon=cat.icon,
+        description=cat.description,
+        foods_count=foods_count,
+    )
+
+
+@router.delete("/{id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_category(
+    id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin)
+):
+    """Xóa danh mục rỗng chưa có món ăn (Admin)."""
+    cat = db.query(Category).filter(Category.id == id).first()
+    if not cat:
+        raise HTTPException(status_code=404, detail="Không tìm thấy danh mục.")
+
+    foods_count = db.query(func.count(Food.id)).filter(Food.category_id == id).scalar() or 0
+    if foods_count > 0:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Không thể xóa danh mục '{cat.name}' vì vẫn còn {foods_count} món ăn."
+        )
+
+    db.delete(cat)
+    db.commit()
+    return None

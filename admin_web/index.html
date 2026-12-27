@@ -71,10 +71,6 @@
         <i class="fas fa-bowl-rice"></i>
         <span>Danh Sách Món Ăn</span>
       </a>
-      <a class="nav-item" data-view="view-food-form" onclick="prepareAddFood()">
-        <i class="fas fa-plus-circle"></i>
-        <span>Thêm / Sửa Món Ăn</span>
-      </a>
       <a class="nav-item" data-view="view-categories">
         <i class="fas fa-layer-group"></i>
         <span>Danh Mục Ẩm Thực</span>
@@ -276,117 +272,12 @@
         </div>
       </section>
 
-      <!-- ================= VIEW: ADD / EDIT FOOD ================= -->
-      <section id="view-food-form" class="admin-view">
-        <div class="card" style="max-width: 880px; margin: 0 auto;">
-          <div class="card-header">
-            <h3 id="food-form-title"><i class="fas fa-plus-circle text-primary"></i> Thêm Món Ăn Mới</h3>
-            <button type="button" class="btn btn-outline btn-sm" onclick="switchView('view-foods')">
-              <i class="fas fa-arrow-left"></i> Quay lại danh sách
-            </button>
-          </div>
-          <form id="form-food" onsubmit="handleSaveFood(event)">
-            <input type="hidden" id="edit-food-id" value="">
-
-            <div class="form-grid-2">
-              <div class="form-group">
-                <label for="food-name">Tên món ăn tiếng Việt *</label>
-                <input type="text" id="food-name" class="form-input" required placeholder="VD: Bún Cá Châu Đốc" oninput="autoFillSlugIfCreating()">
-              </div>
-              <div class="form-group">
-                <label for="food-khmer">Tên tiếng Khmer (nếu có)</label>
-                <input type="text" id="food-khmer" class="form-input" placeholder="VD: Num Banh Chok Trey">
-              </div>
-            </div>
-
-            <div class="form-grid-2">
-              <div class="form-group">
-                <label for="food-slug">Slug URL *</label>
-                <input type="text" id="food-slug" class="form-input" required placeholder="bun-ca-chau-doc">
-              </div>
-              <div class="form-group">
-                <label for="food-label">Nhãn nhận dạng AI (Class Label) *</label>
-                <input type="text" id="food-label" class="form-input" required placeholder="bun_ca_chau_doc">
-              </div>
-            </div>
-
-            <div class="form-grid-2">
-              <div class="form-group">
-                <label for="food-category">Danh mục ẩm thực *</label>
-                <select id="food-category" class="form-select" required></select>
-              </div>
-              <div class="form-group">
-                <label for="food-province">Tỉnh thành ĐBSCL *</label>
-                <select id="food-province" class="form-select" required></select>
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label for="food-short">Mô tả ngắn gọn *</label>
-              <textarea id="food-short" class="form-textarea" rows="2" required placeholder="Tóm tắt đặc điểm nổi bật..."></textarea>
-            </div>
-
-            <div class="form-group">
-              <label for="food-desc">Mô tả chi tiết *</label>
-              <textarea id="food-desc" class="form-textarea" rows="3" required placeholder="Mô tả hương vị, thành phần, trải nghiệm..."></textarea>
-            </div>
-
-            <div class="form-grid-2">
-              <div class="form-group">
-                <label for="food-flavor">Đặc trưng hương vị</label>
-                <input type="text" id="food-flavor" class="form-input" placeholder="Ngọt thanh, béo bùi, thơm mắm...">
-              </div>
-              <div class="form-group">
-                <label for="food-price">Mức giá tham khảo</label>
-                <input type="text" id="food-price" class="form-input" placeholder="30.000 - 50.000 VNĐ">
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label for="food-serving">Cách thưởng thức</label>
-              <input type="text" id="food-serving" class="form-input" placeholder="Dùng nóng kèm rau sống và nước mắm chua ngọt...">
-            </div>
-
-            <div class="form-group">
-              <label for="food-origin">Nguồn gốc &amp; Lịch sử món ăn</label>
-              <textarea id="food-origin" class="form-textarea" rows="2"></textarea>
-            </div>
-
-            <div class="form-group">
-              <label for="food-culture">Giá trị văn hóa truyền thống</label>
-              <textarea id="food-culture" class="form-textarea" rows="2"></textarea>
-            </div>
-
-            <div class="form-group">
-              <label for="food-cooking">Hướng dẫn chế biến (mỗi bước 1 dòng)</label>
-              <textarea id="food-cooking" class="form-textarea" rows="4" placeholder="1. Sơ chế nguyên liệu...&#10;2. Nấu nước dùng..."></textarea>
-            </div>
-
-            <div class="checkbox-row">
-              <label class="checkbox-pill">
-                <input type="checkbox" id="food-is-khmer"> Đặc sản Khmer Nam Bộ
-              </label>
-              <label class="checkbox-pill">
-                <input type="checkbox" id="food-is-featured"> Đánh dấu Món nổi bật
-              </label>
-            </div>
-
-            <div class="toolbar-row">
-              <button type="submit" id="food-submit-btn" class="btn btn-primary">
-                <i class="fas fa-save"></i> Lưu Món Ăn
-              </button>
-              <button type="button" class="btn btn-outline" onclick="switchView('view-foods')">Hủy bỏ</button>
-            </div>
-          </form>
-        </div>
-      </section>
-
       <!-- ================= VIEW: CATEGORIES ================= -->
       <section id="view-categories" class="admin-view">
         <div class="card">
           <div class="card-header">
             <h3><i class="fas fa-layer-group text-primary"></i> Danh Mục Ẩm Thực ĐBSCL</h3>
-            <button class="btn btn-primary btn-sm" onclick="openAddCategoryModal()">
+            <button class="btn btn-primary btn-sm" onclick="openCategoryModal()">
               <i class="fas fa-plus"></i> Thêm danh mục
             </button>
           </div>
@@ -400,6 +291,7 @@
                   <th>Slug</th>
                   <th>Mô tả</th>
                   <th>Số lượng món</th>
+                  <th>Thao tác</th>
                 </tr>
               </thead>
               <tbody id="categories-tbody"></tbody>
@@ -424,6 +316,7 @@
                   <th>Vùng địa lý</th>
                   <th>Tổng quan đặc sản</th>
                   <th>Số món</th>
+                  <th>Thao tác</th>
                 </tr>
               </thead>
               <tbody id="provinces-tbody"></tbody>
@@ -444,6 +337,9 @@
                 <button class="pill-tab" onclick="setImageGroupFilter('province', this)">Ảnh 13 tỉnh</button>
               </div>
               <input type="text" id="image-search-input" class="form-input" placeholder="Tìm theo tên món hoặc tỉnh..." oninput="renderImagesGallery()">
+              <button class="btn btn-primary btn-sm" onclick="openUploadImageModal()">
+                <i class="fas fa-cloud-upload-alt"></i> Tải ảnh món ăn
+              </button>
             </div>
           </div>
           <div id="images-gallery" class="gallery-grid"></div>
@@ -460,6 +356,9 @@
               <select id="ingredient-type-filter" class="form-select" onchange="filterIngredientsTable()">
                 <option value="">Tất cả nhóm nguyên liệu</option>
               </select>
+              <button class="btn btn-primary btn-sm" onclick="openIngredientModal()">
+                <i class="fas fa-plus"></i> Thêm nguyên liệu
+              </button>
             </div>
           </div>
           <div class="table-responsive">
@@ -471,6 +370,7 @@
                   <th>Phân loại</th>
                   <th>Mô tả</th>
                   <th>Số món sử dụng</th>
+                  <th>Thao tác</th>
                 </tr>
               </thead>
               <tbody id="ingredients-tbody"></tbody>
@@ -502,6 +402,7 @@
                   <th>Độ trễ</th>
                   <th>Trạng thái</th>
                   <th>Thời gian</th>
+                  <th>Thao tác</th>
                 </tr>
               </thead>
               <tbody id="recognitions-tbody"></tbody>
@@ -634,7 +535,9 @@
                   <th>Đánh giá</th>
                   <th>Nội dung góp ý</th>
                   <th>Email liên hệ</th>
+                  <th>Trạng thái</th>
                   <th>Ngày gửi</th>
+                  <th>Thao tác</th>
                 </tr>
               </thead>
               <tbody id="feedbacks-tbody"></tbody>
@@ -743,32 +646,292 @@
     </div>
   </div>
 
-  <!-- ================= ADD CATEGORY MODAL ================= -->
-  <div id="modal-add-category" class="modal-overlay" onclick="if (event.target === this) closeModal('modal-add-category')">
-    <div class="modal-content" style="max-width: 480px;">
+  <!-- ================= ADD / EDIT FOOD MODAL ================= -->
+  <div id="modal-food-form" class="modal-overlay" onclick="if (event.target === this) closeModal('modal-food-form')">
+    <div class="modal-content modal-wide">
       <div class="modal-header">
-        <h3>Thêm Danh Mục Mới</h3>
-        <button class="close-btn" onclick="closeModal('modal-add-category')">&times;</button>
+        <h3 id="food-form-title"><i class="fas fa-plus-circle text-primary"></i> Thêm Món Ăn Mới</h3>
+        <button class="close-btn" onclick="closeModal('modal-food-form')">&times;</button>
       </div>
-      <form onsubmit="handleCreateCategory(event)">
+
+      <div class="modal-tabs" id="food-modal-tabs">
+        <button type="button" class="modal-tab-btn active" onclick="switchFoodModalTab('tab-basic', this)">
+          <i class="fas fa-circle-info"></i> Thông Tin Cơ Bản
+        </button>
+        <button type="button" class="modal-tab-btn" onclick="switchFoodModalTab('tab-content', this)">
+          <i class="fas fa-book-open"></i> Nội Dung &amp; Công Thức
+        </button>
+        <button type="button" class="modal-tab-btn" onclick="switchFoodModalTab('tab-photo', this)">
+          <i class="fas fa-image"></i> Hình Ảnh Món Ăn
+        </button>
+      </div>
+
+      <form id="form-food" onsubmit="handleSaveFood(event)">
+        <input type="hidden" id="edit-food-id" value="">
+
+        <!-- Tab 1: Basic Info -->
+        <div id="tab-basic" class="modal-tab-pane active">
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="food-name">Tên món ăn tiếng Việt *</label>
+              <input type="text" id="food-name" class="form-input" required placeholder="VD: Bún Cá Châu Đốc" oninput="autoFillSlugIfCreating()">
+            </div>
+            <div class="form-group">
+              <label for="food-khmer">Tên tiếng Khmer (nếu có)</label>
+              <input type="text" id="food-khmer" class="form-input" placeholder="VD: Num Banh Chok Trey">
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="food-slug">Slug URL *</label>
+              <input type="text" id="food-slug" class="form-input" required placeholder="bun-ca-chau-doc">
+            </div>
+            <div class="form-group">
+              <label for="food-label">Nhãn AI (Class Label) *</label>
+              <input type="text" id="food-label" class="form-input" required placeholder="bun_ca_chau_doc">
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="food-category">Danh mục ẩm thực *</label>
+              <select id="food-category" class="form-select" required></select>
+            </div>
+            <div class="form-group">
+              <label for="food-province">Tỉnh thành ĐBSCL *</label>
+              <select id="food-province" class="form-select" required></select>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="food-price">Khoảng giá tham khảo</label>
+              <input type="text" id="food-price" class="form-input" placeholder="30.000 - 50.000 VNĐ">
+            </div>
+            <div class="form-group">
+              <label for="food-flavor">Đặc trưng hương vị</label>
+              <input type="text" id="food-flavor" class="form-input" placeholder="Ngọt thanh, béo bùi, thơm mắm...">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="food-short">Mô tả ngắn gọn *</label>
+            <textarea id="food-short" class="form-textarea" rows="2" required placeholder="Tóm tắt đặc điểm nổi bật hiển thị trên thẻ món ăn..."></textarea>
+          </div>
+
+          <div class="checkbox-row">
+            <label class="checkbox-pill">
+              <input type="checkbox" id="food-is-khmer"> Đặc sản Khmer Nam Bộ
+            </label>
+            <label class="checkbox-pill">
+              <input type="checkbox" id="food-is-featured"> Đánh dấu Món nổi bật
+            </label>
+          </div>
+        </div>
+
+        <!-- Tab 2: Content & Recipe -->
+        <div id="tab-content" class="modal-tab-pane">
+          <div class="form-group">
+            <label for="food-desc">Mô tả chi tiết *</label>
+            <textarea id="food-desc" class="form-textarea" rows="3" required placeholder="Mô tả hương vị, thành phần, trải nghiệm ẩm thực..."></textarea>
+          </div>
+          <div class="form-group">
+            <label for="food-serving">Cách thưởng thức</label>
+            <input type="text" id="food-serving" class="form-input" placeholder="Dùng nóng kèm rau sống và nước mắm chua ngọt...">
+          </div>
+          <div class="form-group">
+            <label for="food-origin">Nguồn gốc &amp; Lịch sử món ăn</label>
+            <textarea id="food-origin" class="form-textarea" rows="2"></textarea>
+          </div>
+          <div class="form-group">
+            <label for="food-culture">Giá trị văn hóa truyền thống</label>
+            <textarea id="food-culture" class="form-textarea" rows="2"></textarea>
+          </div>
+          <div class="form-group">
+            <label for="food-cooking">Hướng dẫn chế biến (mỗi bước 1 dòng)</label>
+            <textarea id="food-cooking" class="form-textarea" rows="4" placeholder="1. Sơ chế nguyên liệu...&#10;2. Nấu nước dùng..."></textarea>
+          </div>
+        </div>
+
+        <!-- Tab 3: Food Photo -->
+        <div id="tab-photo" class="modal-tab-pane">
+          <div style="display: flex; gap: 20px; flex-wrap: wrap; align-items: center;">
+            <img id="food-photo-preview" src="assets/img/logo.png" style="width: 170px; height: 170px; border-radius: 16px; object-fit: cover; border: 1px solid var(--border-color); background: var(--bg-subtle);" alt="Ảnh món ăn">
+            <div style="flex: 1; min-width: 240px;">
+              <div class="upload-dropzone">
+                <i class="fas fa-cloud-upload-alt" style="font-size: 28px; color: var(--primary); margin-bottom: 8px;"></i>
+                <p style="font-size: 13px; font-weight: 700; margin-bottom: 6px;">Chọn ảnh mới từ máy tính (JPG, PNG, WebP)</p>
+                <input type="file" id="food-photo-file" accept=".jpg,.jpeg,.png,.webp" class="form-input" onchange="previewFoodFileInput(this)">
+                <small class="text-muted" style="display: block; margin-top: 8px;">Ảnh chọn sẽ tự động tải lên máy chủ và đặt làm ảnh đại diện chính khi bấm Lưu.</small>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-food-form')">Hủy bỏ</button>
+          <button type="submit" id="food-submit-btn" class="btn btn-primary">
+            <i class="fas fa-save"></i> Lưu Món Ăn
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= ADD / EDIT CATEGORY MODAL ================= -->
+  <div id="modal-category-form" class="modal-overlay" onclick="if (event.target === this) closeModal('modal-category-form')">
+    <div class="modal-content" style="max-width: 500px;">
+      <div class="modal-header">
+        <h3 id="cat-modal-title">Thêm Danh Mục Mới</h3>
+        <button class="close-btn" onclick="closeModal('modal-category-form')">&times;</button>
+      </div>
+      <form onsubmit="handleSaveCategory(event)">
+        <input type="hidden" id="edit-cat-id" value="">
         <div class="form-group">
           <label for="cat-name">Tên danh mục *</label>
-          <input type="text" id="cat-name" class="form-input" required placeholder="VD: Món Gỏi & Nộm">
+          <input type="text" id="cat-name" class="form-input" required placeholder="VD: Món Gỏi & Nộm" oninput="autoFillCatSlug()">
+        </div>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="cat-slug">Slug URL *</label>
+            <input type="text" id="cat-slug" class="form-input" required placeholder="mon-goi-nom">
+          </div>
+          <div class="form-group">
+            <label for="cat-icon">Biểu tượng hiển thị</label>
+            <select id="cat-icon" class="form-select">
+              <option value="soup_kitchen">Bún &amp; Nước dùng</option>
+              <option value="bakery_dining">Bánh dân gian</option>
+              <option value="temple_buddhist">Đặc sản Khmer</option>
+              <option value="ramen_dining">Lẩu &amp; Canh đồng</option>
+              <option value="outdoor_grill">Món nướng dân dã</option>
+              <option value="icecream">Chè &amp; Tráng miệng</option>
+              <option value="restaurant">Ẩm thực chung</option>
+            </select>
+          </div>
         </div>
         <div class="form-group">
-          <label for="cat-slug">Slug URL *</label>
-          <input type="text" id="cat-slug" class="form-input" required placeholder="mon-goi-nom">
+          <label for="cat-desc">Mô tả danh mục</label>
+          <textarea id="cat-desc" class="form-textarea" rows="3"></textarea>
         </div>
-        <div class="form-group">
-          <label for="cat-icon">Icon (tùy chọn)</label>
-          <input type="text" id="cat-icon" class="form-input" value="restaurant">
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-category-form')">Hủy</button>
+          <button type="submit" id="cat-submit-btn" class="btn btn-primary">Lưu Danh Mục</button>
         </div>
-        <div class="form-group">
-          <label for="cat-desc">Mô tả</label>
-          <textarea id="cat-desc" class="form-textarea" rows="2"></textarea>
-        </div>
-        <button type="submit" class="btn btn-primary btn-block">Lưu Danh Mục</button>
       </form>
+    </div>
+  </div>
+
+  <!-- ================= EDIT PROVINCE MODAL ================= -->
+  <div id="modal-province-form" class="modal-overlay" onclick="if (event.target === this) closeModal('modal-province-form')">
+    <div class="modal-content" style="max-width: 520px;">
+      <div class="modal-header">
+        <h3>Chỉnh Sửa Thông Tin Tỉnh Thành</h3>
+        <button class="close-btn" onclick="closeModal('modal-province-form')">&times;</button>
+      </div>
+      <form onsubmit="handleSaveProvince(event)">
+        <input type="hidden" id="edit-prov-id" value="">
+        <div class="form-group">
+          <label for="prov-name">Tên tỉnh / thành phố *</label>
+          <input type="text" id="prov-name" class="form-input" required>
+        </div>
+        <div class="form-group">
+          <label for="prov-region">Vùng địa lý</label>
+          <input type="text" id="prov-region" class="form-input">
+        </div>
+        <div class="form-group">
+          <label for="prov-overview">Tổng quan đặc sản địa phương</label>
+          <textarea id="prov-overview" class="form-textarea" rows="3"></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-province-form')">Hủy</button>
+          <button type="submit" class="btn btn-primary">Cập Nhật Tỉnh Thành</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= ADD / EDIT INGREDIENT MODAL ================= -->
+  <div id="modal-ingredient-form" class="modal-overlay" onclick="if (event.target === this) closeModal('modal-ingredient-form')">
+    <div class="modal-content" style="max-width: 500px;">
+      <div class="modal-header">
+        <h3 id="ing-modal-title">Thêm Nguyên Liệu Mới</h3>
+        <button class="close-btn" onclick="closeModal('modal-ingredient-form')">&times;</button>
+      </div>
+      <form onsubmit="handleSaveIngredient(event)">
+        <input type="hidden" id="edit-ing-id" value="">
+        <div class="form-group">
+          <label for="ing-name">Tên nguyên liệu *</label>
+          <input type="text" id="ing-name" class="form-input" required placeholder="VD: Mắm Bò Hóc (Prohok)">
+        </div>
+        <div class="form-group">
+          <label for="ing-type">Nhóm nguyên liệu *</label>
+          <select id="ing-type" class="form-select">
+            <option value="Thủy hải sản">Thủy hải sản</option>
+            <option value="Thịt &amp; Trứng">Thịt &amp; Trứng</option>
+            <option value="Rau &amp; Thảo mộc">Rau &amp; Thảo mộc</option>
+            <option value="Gia vị &amp; Nước chấm">Gia vị &amp; Nước chấm</option>
+            <option value="Ngũ cốc &amp; Bột">Ngũ cốc &amp; Bột</option>
+            <option value="Khác">Khác</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="ing-desc">Mô tả đặc điểm</label>
+          <textarea id="ing-desc" class="form-textarea" rows="3"></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-ingredient-form')">Hủy</button>
+          <button type="submit" id="ing-submit-btn" class="btn btn-primary">Lưu Nguyên Liệu</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= UPLOAD FOOD IMAGE MODAL ================= -->
+  <div id="modal-upload-image" class="modal-overlay" onclick="if (event.target === this) closeModal('modal-upload-image')">
+    <div class="modal-content" style="max-width: 500px;">
+      <div class="modal-header">
+        <h3>Tải Ảnh Món Ăn Lên Thư Viện</h3>
+        <button class="close-btn" onclick="closeModal('modal-upload-image')">&times;</button>
+      </div>
+      <form onsubmit="handleUploadImageFromGallery(event)">
+        <div class="form-group">
+          <label for="upload-food-select">Chọn món ăn *</label>
+          <select id="upload-food-select" class="form-select" required></select>
+        </div>
+        <div class="form-group">
+          <label for="upload-image-file">Chọn tệp ảnh (JPG, PNG, WebP) *</label>
+          <input type="file" id="upload-image-file" accept=".jpg,.jpeg,.png,.webp" class="form-input" required>
+        </div>
+        <div class="form-group">
+          <label for="upload-image-caption">Chú thích ảnh</label>
+          <input type="text" id="upload-image-caption" class="form-input" placeholder="VD: Ảnh cận cảnh tô bún nước lèo">
+        </div>
+        <div class="checkbox-row" style="margin-bottom: 12px;">
+          <label class="checkbox-pill">
+            <input type="checkbox" id="upload-is-primary" checked> Đặt làm ảnh đại diện chính
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-upload-image')">Hủy</button>
+          <button type="submit" id="upload-img-btn" class="btn btn-primary">Tải Ảnh Lên</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= CONFIRM ACTION MODAL ================= -->
+  <div id="modal-confirm" class="modal-overlay" onclick="if (event.target === this) closeModal('modal-confirm')">
+    <div class="modal-content" style="max-width: 420px;">
+      <div class="confirm-box">
+        <div id="confirm-icon-wrap" class="confirm-icon"><i class="fas fa-trash-alt"></i></div>
+        <h3 id="confirm-title" style="font-size: 18px; margin-bottom: 8px;">Xác nhận thao tác</h3>
+        <p id="confirm-message" class="text-muted" style="font-size: 13.5px; margin-bottom: 20px;"></p>
+        <div style="display: flex; gap: 10px; justify-content: center;">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-confirm')">Hủy bỏ</button>
+          <button type="button" id="confirm-ok-btn" class="btn btn-danger">Xác nhận</button>
+        </div>
+      </div>
     </div>
   </div>
 

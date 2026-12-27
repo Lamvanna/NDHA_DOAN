@@ -10,15 +10,19 @@ GET  /api/admin/recognitions
 
 import os
 import json
+import shutil
+import uuid
 from datetime import datetime, timedelta
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from sqlalchemy import func, desc
+from app.core.config import settings
 from app.db.session import get_db
 from app.models.models import (
     User, Food, Category, Province, FoodImage, Ingredient, FoodIngredient,
-    RecognitionHistory, AIModel, Feedback
+    RecognitionHistory, RecognitionResult, AIModel, Feedback
 )
 from app.schemas.schemas import AdminDashboardStats, AIModelItem, UserProfile
 from app.api.deps import get_current_admin
@@ -253,3 +257,197 @@ def get_all_images(
             "is_primary": True,
         })
     return items
+
+
+class IngredientPayload(BaseModel):
+    name: str
+    type: Optional[str] = "Khác"
+    description: Optional[str] = None
+
+
+class ProvinceUpdatePayload(BaseModel):
+    name: Optional[str] = None
+    region: Optional[str] = None
+    specialty_overview: Optional[str] = None
+
+
+class FeedbackStatusPayload(BaseModel):
+    status: str
+
+
+@router.put("/provinces/{id}")
+def update_province(
+    id: int,
+    payload: ProvinceUpdatePayload,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin)
+):
+    """Cập nhật thông tin tổng quan tỉnh thành."""
+    prov = db.query(Province).filter(Province.id == id).first()
+    if not prov:
+        raise HTTPException(status_code=404, detail="Không tìm thấy tỉnh thành.")
+    if payload.name is not None:
+        prov.name = payload.name.strip()
+    if payload.region is not None:
+        prov.region = payload.region.strip()
+    if payload.specialty_overview is not None:
+        prov.specialty_overview = payload.specialty_overview.strip()
+    db.commit()
+    return {"id": prov.id, "name": prov.name, "message": "Đã cập nhật thông tin tỉnh thành."}
+
+
+@router.post("/ingredients", status_code=status.HTTP_201_CREATED)
+def create_ingredient(
+    payload: IngredientPayload,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin)
+):
+    """Thêm nguyên liệu mới."""
+    name = payload.name.strip()
+    if db.query(Ingredient).filter(Ingredient.name == name).first():
+        raise HTTPException(status_code=400, detail="Nguyên liệu này đã tồn tại.")
+    ing = Ingredient(name=name, type=payload.type or "Khác", description=payload.description)
+    db.add(ing)
+    db.commit()
+    db.refresh(ing)
+    return {"id": ing.id, "name": ing.name, "type": ing.type, "description": ing.description or "", "foods_count": 0}
+
+
+@router.put("/ingredients/{id}")
+def update_ingredient(
+    id: int,
+    payload: IngredientPayload,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin)
+):
+    """Cập nhật thông tin nguyên liệu."""
+    ing = db.query(Ingredient).filter(Ingredient.id == id).first()
+    if not ing:
+        raise HTTPException(status_code=404, detail="Không tìm thấy nguyên liệu.")
+    name = payload.name.strip()
+    dup = db.query(Ingredient).filter(Ingredient.id != id, Ingredient.name == name).first()
+    if dup:
+        raise HTTPException(status_code=400, detail="Tên nguyên liệu đã tồn tại.")
+    ing.name = name
+    ing.type = payload.type or "Khác"
+    ing.description = payload.description
+    db.commit()
+    return {"id": ing.id, "name": ing.name, "message": "Đã cập nhật nguyên liệu."}
+
+
+@router.delete("/ingredients/{id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_ingredient(
+    id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin)
+):
+    """Xóa nguyên liệu."""
+    ing = db.query(Ingredient).filter(Ingredient.id == id).first()
+    if not ing:
+        raise HTTPException(status_code=404, detail="Không tìm thấy nguyên liệu.")
+    db.delete(ing)
+    db.commit()
+    return None
+
+
+@router.post("/foods/{food_id}/image", status_code=status.HTTP_201_CREATED)
+async def upload_food_image(
+    food_id: int,
+    image: UploadFile = File(...),
+    caption: Optional[str] = Form(None),
+    is_primary: bool = Form(True),
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin)
+):
+    """Tải lên ảnh thật cho món ăn và lưu vào thư viện ảnh."""
+    food = db.query(Food).filter(Food.id == food_id).first()
+    if not food:
+        raise HTTPException(status_code=404, detail="Không tìm thấy món ăn.")
+
+    allowed_ext = {".jpg", ".jpeg", ".png", ".webp"}
+    ext = os.path.splitext(image.filename or "photo.jpg")[1].lower() or ".jpg"
+    if ext not in allowed_ext:
+        raise HTTPException(status_code=400, detail="Chỉ hỗ trợ ảnh JPG, PNG hoặc WebP.")
+
+    os.makedirs(settings.FOOD_UPLOADS_DIR, exist_ok=True)
+    filename = f"{food.slug}-{uuid.uuid4().hex[:6]}{ext}"
+    filepath = os.path.join(settings.FOOD_UPLOADS_DIR, filename)
+    with open(filepath, "wb") as buf:
+        shutil.copyfileobj(image.file, buf)
+
+    if is_primary:
+        db.query(FoodImage).filter(FoodImage.food_id == food_id).update({FoodImage.is_primary: False})
+
+    img_url = f"/uploads/foods/{filename}"
+    new_img = FoodImage(
+        food_id=food_id,
+        image_url=img_url,
+        caption=caption or food.name,
+        is_primary=is_primary,
+    )
+    db.add(new_img)
+    db.commit()
+    db.refresh(new_img)
+    return {"id": new_img.id, "image_url": new_img.image_url, "is_primary": new_img.is_primary}
+
+
+@router.delete("/images/{image_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_food_image(
+    image_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin)
+):
+    """Xóa ảnh món ăn khỏi thư viện."""
+    img = db.query(FoodImage).filter(FoodImage.id == image_id).first()
+    if not img:
+        raise HTTPException(status_code=404, detail="Không tìm thấy hình ảnh.")
+    db.delete(img)
+    db.commit()
+    return None
+
+
+@router.delete("/recognitions/{id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_recognition_log(
+    id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin)
+):
+    """Xóa bản ghi nhật ký nhận dạng AI."""
+    rec = db.query(RecognitionHistory).filter(RecognitionHistory.id == id).first()
+    if not rec:
+        raise HTTPException(status_code=404, detail="Không tìm thấy bản ghi nhận dạng.")
+    db.query(RecognitionResult).filter(RecognitionResult.history_id == id).delete()
+    db.delete(rec)
+    db.commit()
+    return None
+
+
+@router.put("/feedbacks/{id}/status")
+def update_feedback_status(
+    id: int,
+    payload: FeedbackStatusPayload,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin)
+):
+    """Cập nhật trạng thái xử lý phản hồi."""
+    fb = db.query(Feedback).filter(Feedback.id == id).first()
+    if not fb:
+        raise HTTPException(status_code=404, detail="Không tìm thấy phản hồi.")
+    fb.status = payload.status
+    db.commit()
+    return {"id": fb.id, "status": fb.status}
+
+
+@router.delete("/feedbacks/{id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_feedback(
+    id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin)
+):
+    """Xóa phản hồi."""
+    fb = db.query(Feedback).filter(Feedback.id == id).first()
+    if not fb:
+        raise HTTPException(status_code=404, detail="Không tìm thấy phản hồi.")
+    db.delete(fb)
+    db.commit()
+    return None

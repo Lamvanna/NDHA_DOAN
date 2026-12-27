@@ -1,6 +1,6 @@
 /**
  * MEKONG FOOD AI - Admin Dashboard Script
- * Full CRUD & Analytics powered by FastAPI Backend (/api)
+ * Full CRUD, Image Upload, Confirm Modals & Analytics powered by FastAPI Backend (/api)
  */
 
 const isLocalStaticPreview =
@@ -24,6 +24,7 @@ let currentImageGroup = 'all';
 let allIngredientsData = [];
 let allUsersData = [];
 let currentRecogStatus = '';
+let pendingConfirmAction = null;
 
 const CATEGORY_FA_ICONS = {
   soup_kitchen: 'fa-bowl-food',
@@ -69,6 +70,17 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+function toSlug(text) {
+  return String(text || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'd')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
 async function apiFetch(endpoint, options = {}) {
   const headers = { ...(options.headers || {}) };
   if (authToken && !headers.Authorization) {
@@ -99,6 +111,32 @@ async function apiFetch(endpoint, options = {}) {
     throw new Error(detail);
   }
   return data;
+}
+
+// ================= CONFIRM MODAL =================
+function openConfirmModal({ title, message, okText = 'Xác nhận xóa', iconClass = 'fa-trash-alt', isWarn = false, onConfirm }) {
+  document.getElementById('confirm-title').textContent = title;
+  document.getElementById('confirm-message').textContent = message;
+  const iconWrap = document.getElementById('confirm-icon-wrap');
+  iconWrap.className = isWarn ? 'confirm-icon warn' : 'confirm-icon';
+  iconWrap.innerHTML = `<i class="fas ${iconClass}"></i>`;
+
+  const okBtn = document.getElementById('confirm-ok-btn');
+  okBtn.className = isWarn ? 'btn btn-accent' : 'btn btn-danger';
+  okBtn.textContent = okText;
+
+  pendingConfirmAction = onConfirm;
+  okBtn.onclick = async () => {
+    okBtn.disabled = true;
+    try {
+      if (pendingConfirmAction) await pendingConfirmAction();
+      closeModal('modal-confirm');
+    } finally {
+      okBtn.disabled = false;
+      pendingConfirmAction = null;
+    }
+  };
+  document.getElementById('modal-confirm').style.display = 'flex';
 }
 
 // ================= LOGIN / LOGOUT =================
@@ -217,7 +255,6 @@ function refreshCurrentView() {
 function loadViewData(viewId) {
   if (viewId === 'view-dashboard') loadDashboard();
   else if (viewId === 'view-foods') loadFoodsTable();
-  else if (viewId === 'view-food-form') populateFoodFormDropdowns();
   else if (viewId === 'view-categories') loadCategoriesTable();
   else if (viewId === 'view-provinces') loadProvincesTable();
   else if (viewId === 'view-images') loadImagesGallery();
@@ -261,15 +298,15 @@ function populateFoodFilterSelect() {
 function populateFoodFormDropdowns() {
   const catSelect = document.getElementById('food-category');
   const provSelect = document.getElementById('food-province');
-  if (catSelect && catSelect.options.length === 0) {
-    categoriesCache.forEach((c) => {
-      catSelect.innerHTML += `<option value="${c.id}">${escapeHtml(c.name)}</option>`;
-    });
+  if (catSelect) {
+    const prevCat = catSelect.value;
+    catSelect.innerHTML = categoriesCache.map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+    if (prevCat) catSelect.value = prevCat;
   }
-  if (provSelect && provSelect.options.length === 0) {
-    provincesCache.forEach((p) => {
-      provSelect.innerHTML += `<option value="${p.id}">${escapeHtml(p.name)}</option>`;
-    });
+  if (provSelect) {
+    const prevProv = provSelect.value;
+    provSelect.innerHTML = provincesCache.map((p) => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
+    if (prevProv) provSelect.value = prevProv;
   }
 }
 
@@ -369,7 +406,7 @@ function renderTopFoodsTable(topFoods) {
   });
 }
 
-// ================= 2. FOODS CRUD =================
+// ================= 2. FOODS CRUD (MODAL-BASED) =================
 async function loadFoodsTable() {
   const tbody = document.getElementById('foods-table-body');
   if (!tbody) return;
@@ -440,9 +477,9 @@ function renderFoodsList(foods) {
       </td>
       <td>
         <div class="action-group">
-          <button class="btn btn-outline btn-icon" title="Xem chi tiết" onclick="viewFoodDetail(${f.id})"><i class="fas fa-eye"></i></button>
-          <button class="btn btn-outline btn-icon" title="Chỉnh sửa" onclick="editFood(${f.id})"><i class="fas fa-pen"></i></button>
-          <button class="btn btn-outline btn-icon text-danger" title="Xóa món" onclick="deleteFood(${f.id}, '${escapeHtml(f.name)}')"><i class="fas fa-trash"></i></button>
+          <button class="btn-action btn-action-view" title="Xem chi tiết" onclick="viewFoodDetail(${f.id})"><i class="fas fa-eye"></i></button>
+          <button class="btn-action btn-action-edit" title="Chỉnh sửa" onclick="editFood(${f.id})"><i class="fas fa-pen"></i></button>
+          <button class="btn-action btn-action-delete" title="Xóa món" onclick="confirmDeleteFood(${f.id}, '${escapeHtml(f.name)}')"><i class="fas fa-trash"></i></button>
         </div>
       </td>
     `;
@@ -450,29 +487,39 @@ function renderFoodsList(foods) {
   });
 }
 
-function prepareAddFood() {
-  document.getElementById('edit-food-id').value = '';
-  document.getElementById('form-food').reset();
-  document.getElementById('food-form-title').innerHTML = '<i class="fas fa-plus-circle text-primary"></i> Thêm Món Ăn Mới';
-  document.getElementById('food-submit-btn').innerHTML = '<i class="fas fa-save"></i> Lưu Món Ăn Mới';
+function switchFoodModalTab(tabId, btn) {
+  document.querySelectorAll('#food-modal-tabs .modal-tab-btn').forEach((b) => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  document.querySelectorAll('#form-food .modal-tab-pane').forEach((p) => p.classList.remove('active'));
+  const target = document.getElementById(tabId);
+  if (target) target.classList.add('active');
 }
 
-function openCreateFoodForm() {
-  prepareAddFood();
-  switchView('view-food-form');
+function previewFoodFileInput(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    document.getElementById('food-photo-preview').src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+async function openCreateFoodForm() {
+  await ensureReferenceData();
+  document.getElementById('edit-food-id').value = '';
+  document.getElementById('form-food').reset();
+  document.getElementById('food-photo-preview').src = 'assets/img/logo.png';
+  document.getElementById('food-photo-file').value = '';
+  document.getElementById('food-form-title').innerHTML = '<i class="fas fa-plus-circle text-primary"></i> Thêm Món Ăn Mới';
+  document.getElementById('food-submit-btn').innerHTML = '<i class="fas fa-save"></i> Tạo Món Ăn';
+  switchFoodModalTab('tab-basic', document.querySelector('#food-modal-tabs .modal-tab-btn'));
+  document.getElementById('modal-food-form').style.display = 'flex';
 }
 
 function autoFillSlugIfCreating() {
   if (document.getElementById('edit-food-id').value) return;
-  const name = document.getElementById('food-name').value;
-  const slug = name
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'd')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
+  const slug = toSlug(document.getElementById('food-name').value);
   document.getElementById('food-slug').value = slug;
   document.getElementById('food-label').value = slug.replace(/-/g, '_');
 }
@@ -481,11 +528,9 @@ async function editFood(id) {
   try {
     await ensureReferenceData();
     const f = await apiFetch(`/foods/${id}`);
-    switchView('view-food-form');
-
     document.getElementById('edit-food-id').value = f.id;
-    document.getElementById('food-form-title').innerHTML = `<i class="fas fa-pen text-primary"></i> Chỉnh Sửa: ${escapeHtml(f.name)}`;
-    document.getElementById('food-submit-btn').innerHTML = '<i class="fas fa-save"></i> Cập Nhật Món Ăn';
+    document.getElementById('food-form-title').innerHTML = `<i class="fas fa-pen text-primary"></i> Sửa Món: ${escapeHtml(f.name)}`;
+    document.getElementById('food-submit-btn').innerHTML = '<i class="fas fa-save"></i> Lưu Thay Đổi';
 
     document.getElementById('food-name').value = f.name || '';
     document.getElementById('food-khmer').value = f.khmer_name || '';
@@ -503,6 +548,13 @@ async function editFood(id) {
     document.getElementById('food-cooking').value = f.cooking_guide || '';
     document.getElementById('food-is-khmer').checked = Boolean(f.is_khmer_specialty);
     document.getElementById('food-is-featured').checked = Boolean(f.is_featured);
+
+    const imgUrl = resolveMediaUrl((f.images && f.images[0]?.image_url) || f.primary_image || `/uploads/foods/${f.slug}.jpg`);
+    document.getElementById('food-photo-preview').src = imgUrl;
+    document.getElementById('food-photo-file').value = '';
+
+    switchFoodModalTab('tab-basic', document.querySelector('#food-modal-tabs .modal-tab-btn'));
+    document.getElementById('modal-food-form').style.display = 'flex';
   } catch (err) {
     showToast(`Không tải được thông tin món ăn: ${err.message}`, 'error');
   }
@@ -511,6 +563,7 @@ async function editFood(id) {
 async function handleSaveFood(event) {
   event.preventDefault();
   const editId = document.getElementById('edit-food-id').value;
+  const submitBtn = document.getElementById('food-submit-btn');
   const payload = {
     name: document.getElementById('food-name').value.trim(),
     khmer_name: document.getElementById('food-khmer').value.trim() || null,
@@ -530,18 +583,31 @@ async function handleSaveFood(event) {
     is_featured: document.getElementById('food-is-featured').checked,
   };
 
+  submitBtn.disabled = true;
   try {
+    let savedFood;
     if (editId) {
-      await apiFetch(`/foods/${editId}`, { method: 'PUT', body: JSON.stringify(payload) });
-      showToast('Đã cập nhật thông tin món ăn!');
+      savedFood = await apiFetch(`/foods/${editId}`, { method: 'PUT', body: JSON.stringify(payload) });
     } else {
-      await apiFetch('/foods', { method: 'POST', body: JSON.stringify(payload) });
-      showToast('Đã thêm món ăn mới thành công!');
+      savedFood = await apiFetch('/foods', { method: 'POST', body: JSON.stringify(payload) });
     }
-    prepareAddFood();
-    switchView('view-foods');
+
+    const fileInput = document.getElementById('food-photo-file');
+    if (fileInput.files && fileInput.files[0] && savedFood && savedFood.id) {
+      const fd = new FormData();
+      fd.append('image', fileInput.files[0]);
+      fd.append('caption', payload.name);
+      fd.append('is_primary', 'true');
+      await apiFetch(`/admin/foods/${savedFood.id}/image`, { method: 'POST', body: fd });
+    }
+
+    closeModal('modal-food-form');
+    showToast(editId ? 'Đã cập nhật thông tin món ăn!' : 'Đã thêm món ăn mới thành công!');
+    loadFoodsTable();
   } catch (err) {
     showToast(err.message, 'error');
+  } finally {
+    submitBtn.disabled = false;
   }
 }
 
@@ -556,7 +622,7 @@ async function viewFoodDetail(id) {
         <div style="flex: 1; min-width: 220px;">
           <h3 style="font-size: 18px; margin-bottom: 4px;">${escapeHtml(f.name)}</h3>
           ${f.khmer_name ? `<p style="color: var(--khmer-brown); font-weight: 600; margin-bottom: 8px;">Khmer: ${escapeHtml(f.khmer_name)}</p>` : ''}
-          <div class="action-group" style="margin-bottom: 10px;">
+          <div class="action-group" style="margin-bottom: 10px; flex-wrap: wrap;">
             <span class="badge badge-success">${escapeHtml(f.category_name || '-')}</span>
             <span class="badge badge-secondary">${escapeHtml(f.province_name || '-')}</span>
             ${f.price_range ? `<span class="badge badge-warning">${escapeHtml(f.price_range)}</span>` : ''}
@@ -579,18 +645,20 @@ async function viewFoodDetail(id) {
   }
 }
 
-async function deleteFood(id, name) {
-  if (!confirm(`Bạn có chắc chắn muốn xóa món "${name}"?`)) return;
-  try {
-    await apiFetch(`/foods/${id}`, { method: 'DELETE' });
-    showToast(`Đã xóa món "${name}".`);
-    loadFoodsTable();
-  } catch (e) {
-    showToast(`Lỗi khi xóa món: ${e.message}`, 'error');
-  }
+function confirmDeleteFood(id, name) {
+  openConfirmModal({
+    title: 'Xóa món ăn?',
+    message: `Bạn có chắc chắn muốn xóa "${name}" khỏi cơ sở dữ liệu? Hành động này không thể hoàn tác.`,
+    okText: 'Xóa món ăn',
+    onConfirm: async () => {
+      await apiFetch(`/foods/${id}`, { method: 'DELETE' });
+      showToast(`Đã xóa món "${name}".`);
+      await loadFoodsTable();
+    },
+  });
 }
 
-// ================= 3. CATEGORIES & PROVINCES =================
+// ================= 3. CATEGORIES CRUD =================
 async function loadCategoriesTable() {
   const tbody = document.getElementById('categories-tbody');
   if (!tbody) return;
@@ -608,6 +676,12 @@ async function loadCategoriesTable() {
           <td><code>${escapeHtml(c.slug)}</code></td>
           <td><small class="text-muted">${escapeHtml(c.description || '-')}</small></td>
           <td><span class="badge badge-success">${c.foods_count} món</span></td>
+          <td>
+            <div class="action-group">
+              <button class="btn-action btn-action-edit" title="Sửa danh mục" onclick="openCategoryModal(${c.id})"><i class="fas fa-pen"></i></button>
+              <button class="btn-action btn-action-delete" title="Xóa danh mục" onclick="confirmDeleteCategory(${c.id}, '${escapeHtml(c.name)}')"><i class="fas fa-trash"></i></button>
+            </div>
+          </td>
         </tr>
       `;
     });
@@ -616,22 +690,56 @@ async function loadCategoriesTable() {
   }
 }
 
-function openAddCategoryModal() {
-  document.getElementById('modal-add-category').style.display = 'flex';
+function autoFillCatSlug() {
+  if (document.getElementById('edit-cat-id').value) return;
+  document.getElementById('cat-slug').value = toSlug(document.getElementById('cat-name').value);
 }
 
-async function handleCreateCategory(event) {
+function openCategoryModal(catId = null) {
+  const idInput = document.getElementById('edit-cat-id');
+  const titleEl = document.getElementById('cat-modal-title');
+  const btnEl = document.getElementById('cat-submit-btn');
+
+  if (catId) {
+    const cat = categoriesCache.find((c) => c.id === catId);
+    if (!cat) return;
+    idInput.value = cat.id;
+    titleEl.textContent = `Chỉnh Sửa Danh Mục #${cat.id}`;
+    btnEl.textContent = 'Cập Nhật Danh Mục';
+    document.getElementById('cat-name').value = cat.name || '';
+    document.getElementById('cat-slug').value = cat.slug || '';
+    document.getElementById('cat-icon').value = cat.icon || 'restaurant';
+    document.getElementById('cat-desc').value = cat.description || '';
+  } else {
+    idInput.value = '';
+    titleEl.textContent = 'Thêm Danh Mục Mới';
+    btnEl.textContent = 'Tạo Danh Mục';
+    document.getElementById('cat-name').value = '';
+    document.getElementById('cat-slug').value = '';
+    document.getElementById('cat-icon').value = 'restaurant';
+    document.getElementById('cat-desc').value = '';
+  }
+  document.getElementById('modal-category-form').style.display = 'flex';
+}
+
+async function handleSaveCategory(event) {
   event.preventDefault();
+  const editId = document.getElementById('edit-cat-id').value;
   const payload = {
     name: document.getElementById('cat-name').value.trim(),
     slug: document.getElementById('cat-slug').value.trim(),
-    icon: document.getElementById('cat-icon').value.trim() || 'restaurant',
+    icon: document.getElementById('cat-icon').value || 'restaurant',
     description: document.getElementById('cat-desc').value.trim() || null,
   };
   try {
-    await apiFetch('/categories', { method: 'POST', body: JSON.stringify(payload) });
-    closeModal('modal-add-category');
-    showToast('Đã thêm danh mục mới!');
+    if (editId) {
+      await apiFetch(`/categories/${editId}`, { method: 'PUT', body: JSON.stringify(payload) });
+      showToast('Đã cập nhật danh mục!');
+    } else {
+      await apiFetch('/categories', { method: 'POST', body: JSON.stringify(payload) });
+      showToast('Đã thêm danh mục mới!');
+    }
+    closeModal('modal-category-form');
     await ensureReferenceData();
     loadCategoriesTable();
   } catch (e) {
@@ -639,6 +747,25 @@ async function handleCreateCategory(event) {
   }
 }
 
+function confirmDeleteCategory(id, name) {
+  openConfirmModal({
+    title: 'Xóa danh mục?',
+    message: `Bạn muốn xóa danh mục "${name}"? Hệ thống chỉ cho phép xóa khi danh mục không còn món ăn nào.`,
+    okText: 'Xóa danh mục',
+    onConfirm: async () => {
+      try {
+        await apiFetch(`/categories/${id}`, { method: 'DELETE' });
+        showToast(`Đã xóa danh mục "${name}".`);
+        await ensureReferenceData();
+        loadCategoriesTable();
+      } catch (e) {
+        showToast(e.message, 'error');
+      }
+    },
+  });
+}
+
+// ================= 4. PROVINCES =================
 async function loadProvincesTable() {
   const tbody = document.getElementById('provinces-tbody');
   if (!tbody) return;
@@ -656,6 +783,9 @@ async function loadProvincesTable() {
           <td>${escapeHtml(p.region)}</td>
           <td><small class="text-muted">${escapeHtml(p.specialty_overview || '-')}</small></td>
           <td><span class="badge badge-warning">${p.foods_count} đặc sản</span></td>
+          <td>
+            <button class="btn-action btn-action-edit" title="Chỉnh sửa thông tin tỉnh" onclick="openProvinceModal(${p.id})"><i class="fas fa-pen"></i></button>
+          </td>
         </tr>
       `;
     });
@@ -664,7 +794,36 @@ async function loadProvincesTable() {
   }
 }
 
-// ================= 4. IMAGES LIBRARY =================
+function openProvinceModal(id) {
+  const p = provincesCache.find((item) => item.id === id);
+  if (!p) return;
+  document.getElementById('edit-prov-id').value = p.id;
+  document.getElementById('prov-name').value = p.name || '';
+  document.getElementById('prov-region').value = p.region || 'Đồng bằng sông Cửu Long';
+  document.getElementById('prov-overview').value = p.specialty_overview || '';
+  document.getElementById('modal-province-form').style.display = 'flex';
+}
+
+async function handleSaveProvince(event) {
+  event.preventDefault();
+  const id = document.getElementById('edit-prov-id').value;
+  const payload = {
+    name: document.getElementById('prov-name').value.trim(),
+    region: document.getElementById('prov-region').value.trim(),
+    specialty_overview: document.getElementById('prov-overview').value.trim(),
+  };
+  try {
+    await apiFetch(`/admin/provinces/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+    closeModal('modal-province-form');
+    showToast('Đã cập nhật thông tin tỉnh thành!');
+    await ensureReferenceData();
+    loadProvincesTable();
+  } catch (e) {
+    showToast(e.message, 'error');
+  }
+}
+
+// ================= 5. IMAGES LIBRARY (WITH UPLOAD & DELETE) =================
 async function loadImagesGallery() {
   const grid = document.getElementById('images-gallery');
   if (!grid) return;
@@ -707,8 +866,17 @@ function renderImagesGallery() {
   grid.innerHTML = filtered
     .map((item) => {
       const fullUrl = resolveMediaUrl(item.image_url);
+      const isFoodImg = item.group === 'food' && typeof item.id === 'number';
       return `
         <div class="gallery-item" onclick="openImagePreview('${escapeHtml(fullUrl)}', '${escapeHtml(item.title)}', '${escapeHtml(item.subtitle)}')">
+          ${item.is_primary ? '<span class="badge badge-success gallery-badge-left">Ảnh chính</span>' : ''}
+          ${
+            isFoodImg
+              ? `<div class="gallery-item-actions" onclick="event.stopPropagation()">
+                   <button class="btn-action btn-action-delete" title="Xóa ảnh" onclick="confirmDeleteImage(${item.id}, '${escapeHtml(item.title)}')"><i class="fas fa-trash"></i></button>
+                 </div>`
+              : ''
+          }
           <img src="${fullUrl}" alt="${escapeHtml(item.title)}" onerror="this.src='assets/img/logo.png'">
           <div class="gallery-item-body">
             <div class="gallery-item-title">${escapeHtml(item.title)}</div>
@@ -718,6 +886,56 @@ function renderImagesGallery() {
       `;
     })
     .join('');
+}
+
+async function openUploadImageModal() {
+  if (!allFoodsData.length) {
+    allFoodsData = await apiFetch('/foods?limit=100');
+  }
+  const select = document.getElementById('upload-food-select');
+  select.innerHTML = allFoodsData.map((f) => `<option value="${f.id}">${escapeHtml(f.name)}</option>`).join('');
+  document.getElementById('upload-image-file').value = '';
+  document.getElementById('upload-image-caption').value = '';
+  document.getElementById('modal-upload-image').style.display = 'flex';
+}
+
+async function handleUploadImageFromGallery(event) {
+  event.preventDefault();
+  const foodId = document.getElementById('upload-food-select').value;
+  const file = document.getElementById('upload-image-file').files[0];
+  const caption = document.getElementById('upload-image-caption').value.trim();
+  const isPrimary = document.getElementById('upload-is-primary').checked;
+  if (!file) return;
+
+  const btn = document.getElementById('upload-img-btn');
+  btn.disabled = true;
+  try {
+    const fd = new FormData();
+    fd.append('image', file);
+    if (caption) fd.append('caption', caption);
+    fd.append('is_primary', isPrimary ? 'true' : 'false');
+    await apiFetch(`/admin/foods/${foodId}/image`, { method: 'POST', body: fd });
+    closeModal('modal-upload-image');
+    showToast('Đã tải ảnh món ăn lên thư viện!');
+    loadImagesGallery();
+  } catch (e) {
+    showToast(e.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function confirmDeleteImage(imageId, foodTitle) {
+  openConfirmModal({
+    title: 'Xóa ảnh món ăn?',
+    message: `Bạn có chắc muốn xóa ảnh của "${foodTitle}" khỏi thư viện?`,
+    okText: 'Xóa ảnh',
+    onConfirm: async () => {
+      await apiFetch(`/admin/images/${imageId}`, { method: 'DELETE' });
+      showToast('Đã xóa ảnh khỏi thư viện!');
+      await loadImagesGallery();
+    },
+  });
 }
 
 function openImagePreview(url, title, subtitle) {
@@ -731,24 +949,26 @@ function openImagePreview(url, title, subtitle) {
   document.getElementById('modal-detail').style.display = 'flex';
 }
 
-// ================= 5. INGREDIENTS =================
+// ================= 6. INGREDIENTS CRUD =================
 async function loadIngredientsTable() {
   const tbody = document.getElementById('ingredients-tbody');
   if (!tbody) return;
-  tbody.innerHTML = '<tr><td colspan="5" class="text-center">Đang tải danh sách nguyên liệu...</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="6" class="text-center">Đang tải danh sách nguyên liệu...</td></tr>';
   try {
     allIngredientsData = await apiFetch('/admin/ingredients');
     const typeSelect = document.getElementById('ingredient-type-filter');
     if (typeSelect) {
+      const prev = typeSelect.value;
       const types = [...new Set(allIngredientsData.map((i) => i.type).filter(Boolean))];
       typeSelect.innerHTML = '<option value="">Tất cả nhóm nguyên liệu</option>';
       types.forEach((t) => {
         typeSelect.innerHTML += `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`;
       });
+      typeSelect.value = prev;
     }
     filterIngredientsTable();
   } catch (e) {
-    tbody.innerHTML = `<tr><td colspan="5" class="text-danger text-center">${escapeHtml(e.message)}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" class="text-danger text-center">${escapeHtml(e.message)}</td></tr>`;
   }
 }
 
@@ -775,13 +995,80 @@ function filterIngredientsTable() {
         <td><span class="badge badge-secondary">${escapeHtml(i.type)}</span></td>
         <td><small class="text-muted">${escapeHtml(i.description || '-')}</small></td>
         <td><span class="badge badge-success">${i.foods_count} món</span></td>
+        <td>
+          <div class="action-group">
+            <button class="btn-action btn-action-edit" title="Sửa nguyên liệu" onclick="openIngredientModal(${i.id})"><i class="fas fa-pen"></i></button>
+            <button class="btn-action btn-action-delete" title="Xóa nguyên liệu" onclick="confirmDeleteIngredient(${i.id}, '${escapeHtml(i.name)}')"><i class="fas fa-trash"></i></button>
+          </div>
+        </td>
       </tr>`
         )
         .join('')
-    : '<tr><td colspan="5" class="text-center text-muted">Không có nguyên liệu phù hợp.</td></tr>';
+    : '<tr><td colspan="6" class="text-center text-muted">Không có nguyên liệu phù hợp.</td></tr>';
 }
 
-// ================= 6. RECOGNITION LOGS & AI =================
+function openIngredientModal(id = null) {
+  const editInput = document.getElementById('edit-ing-id');
+  const titleEl = document.getElementById('ing-modal-title');
+  const btnEl = document.getElementById('ing-submit-btn');
+
+  if (id) {
+    const ing = allIngredientsData.find((i) => i.id === id);
+    if (!ing) return;
+    editInput.value = ing.id;
+    titleEl.textContent = `Sửa Nguyên Liệu: ${ing.name}`;
+    btnEl.textContent = 'Cập Nhật Nguyên Liệu';
+    document.getElementById('ing-name').value = ing.name || '';
+    document.getElementById('ing-type').value = ing.type || 'Khác';
+    document.getElementById('ing-desc').value = ing.description || '';
+  } else {
+    editInput.value = '';
+    titleEl.textContent = 'Thêm Nguyên Liệu Mới';
+    btnEl.textContent = 'Tạo Nguyên Liệu';
+    document.getElementById('ing-name').value = '';
+    document.getElementById('ing-type').value = 'Gia vị & Nước chấm';
+    document.getElementById('ing-desc').value = '';
+  }
+  document.getElementById('modal-ingredient-form').style.display = 'flex';
+}
+
+async function handleSaveIngredient(event) {
+  event.preventDefault();
+  const editId = document.getElementById('edit-ing-id').value;
+  const payload = {
+    name: document.getElementById('ing-name').value.trim(),
+    type: document.getElementById('ing-type').value,
+    description: document.getElementById('ing-desc').value.trim() || null,
+  };
+  try {
+    if (editId) {
+      await apiFetch(`/admin/ingredients/${editId}`, { method: 'PUT', body: JSON.stringify(payload) });
+      showToast('Đã cập nhật nguyên liệu!');
+    } else {
+      await apiFetch('/admin/ingredients', { method: 'POST', body: JSON.stringify(payload) });
+      showToast('Đã thêm nguyên liệu mới!');
+    }
+    closeModal('modal-ingredient-form');
+    loadIngredientsTable();
+  } catch (e) {
+    showToast(e.message, 'error');
+  }
+}
+
+function confirmDeleteIngredient(id, name) {
+  openConfirmModal({
+    title: 'Xóa nguyên liệu?',
+    message: `Bạn có chắc muốn xóa nguyên liệu "${name}"?`,
+    okText: 'Xóa nguyên liệu',
+    onConfirm: async () => {
+      await apiFetch(`/admin/ingredients/${id}`, { method: 'DELETE' });
+      showToast(`Đã xóa nguyên liệu "${name}".`);
+      await loadIngredientsTable();
+    },
+  });
+}
+
+// ================= 7. RECOGNITION LOGS & AI =================
 function setRecogStatusFilter(statusVal, btn) {
   currentRecogStatus = statusVal;
   document.querySelectorAll('#recog-status-tabs .pill-tab').forEach((el) => el.classList.remove('active'));
@@ -793,7 +1080,7 @@ async function loadRecognitionsTable() {
   const tbody = document.getElementById('recognitions-tbody');
   const countEl = document.getElementById('recognitions-count-label');
   if (!tbody) return;
-  tbody.innerHTML = '<tr><td colspan="8" class="text-center">Đang tải nhật ký nhận dạng...</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="9" class="text-center">Đang tải nhật ký nhận dạng...</td></tr>';
 
   try {
     const qs = currentRecogStatus ? `?status_filter=${encodeURIComponent(currentRecogStatus)}` : '';
@@ -801,7 +1088,7 @@ async function loadRecognitionsTable() {
     if (countEl) countEl.textContent = logs.length;
 
     if (!logs.length) {
-      tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted">Chưa có bản ghi nhận dạng nào.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted">Chưa có bản ghi nhận dạng nào.</td></tr>';
       return;
     }
 
@@ -822,13 +1109,32 @@ async function loadRecognitionsTable() {
             <td><code>${escapeHtml(l.latency_ms)}</code></td>
             <td>${statusBadge}</td>
             <td><small class="text-muted">${escapeHtml(l.created_at)}</small></td>
+            <td>
+              <div class="action-group">
+                <button class="btn-action btn-action-view" title="Xem ảnh quét" onclick="openImagePreview('${escapeHtml(imgUrl)}', '${escapeHtml(l.predicted_food)}', 'Độ tin cậy: ${escapeHtml(l.confidence_score)}')"><i class="fas fa-eye"></i></button>
+                <button class="btn-action btn-action-delete" title="Xóa bản ghi" onclick="confirmDeleteRecog(${l.id}, '${escapeHtml(l.predicted_food)}')"><i class="fas fa-trash"></i></button>
+              </div>
+            </td>
           </tr>
         `;
       })
       .join('');
   } catch (e) {
-    tbody.innerHTML = `<tr><td colspan="8" class="text-danger text-center">${escapeHtml(e.message)}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="9" class="text-danger text-center">${escapeHtml(e.message)}</td></tr>`;
   }
+}
+
+function confirmDeleteRecog(id, foodName) {
+  openConfirmModal({
+    title: 'Xóa nhật ký nhận dạng?',
+    message: `Xóa bản ghi nhận dạng #${id} (${foodName})?`,
+    okText: 'Xóa bản ghi',
+    onConfirm: async () => {
+      await apiFetch(`/admin/recognitions/${id}`, { method: 'DELETE' });
+      showToast(`Đã xóa bản ghi #${id}.`);
+      await loadRecognitionsTable();
+    },
+  });
 }
 
 async function loadAIModelsTable() {
@@ -912,7 +1218,7 @@ function loadAIEvaluation() {
   });
 }
 
-// ================= 7. REPORTS, USERS, FEEDBACKS, SETTINGS, PROFILE =================
+// ================= 8. REPORTS, USERS, FEEDBACKS, SETTINGS, PROFILE =================
 async function loadReportsView() {
   try {
     const [stats, cats, provs, foods, healthRes] = await Promise.all([
@@ -993,8 +1299,8 @@ function filterUsersTable() {
       <td><span class="badge ${u.is_active ? 'badge-success' : 'badge-danger'}">${u.is_active ? 'Đang hoạt động' : 'Đã khóa'}</span></td>
       <td><small class="text-muted">${escapeHtml(u.created_at)}</small></td>
       <td>
-        <button class="btn btn-outline btn-sm" onclick="toggleUserStatus(${u.id})">
-          ${u.is_active ? 'Khóa' : 'Mở khóa'}
+        <button class="btn btn-outline btn-sm" onclick="confirmToggleUser(${u.id}, '${escapeHtml(u.full_name)}', ${u.is_active})">
+          <i class="fas ${u.is_active ? 'fa-lock' : 'fa-unlock'}"></i> ${u.is_active ? 'Khóa' : 'Mở khóa'}
         </button>
       </td>
     </tr>`
@@ -1002,14 +1308,25 @@ function filterUsersTable() {
     .join('');
 }
 
-async function toggleUserStatus(userId) {
-  try {
-    await apiFetch(`/admin/users/${userId}/toggle-status`, { method: 'PUT' });
-    showToast('Đã cập nhật trạng thái tài khoản!');
-    loadUsersTable();
-  } catch (e) {
-    showToast(e.message, 'error');
-  }
+function confirmToggleUser(userId, fullName, isActive) {
+  openConfirmModal({
+    title: isActive ? 'Khóa tài khoản?' : 'Mở khóa tài khoản?',
+    message: isActive
+      ? `Tài khoản "${fullName}" sẽ tạm thời không thể đăng nhập.`
+      : `Khôi phục quyền đăng nhập cho "${fullName}"?`,
+    okText: isActive ? 'Khóa tài khoản' : 'Mở khóa',
+    iconClass: isActive ? 'fa-user-lock' : 'fa-user-check',
+    isWarn: true,
+    onConfirm: async () => {
+      try {
+        await apiFetch(`/admin/users/${userId}/toggle-status`, { method: 'PUT' });
+        showToast('Đã cập nhật trạng thái tài khoản!');
+        await loadUsersTable();
+      } catch (e) {
+        showToast(e.message, 'error');
+      }
+    },
+  });
 }
 
 async function loadFeedbacksTable() {
@@ -1021,22 +1338,61 @@ async function loadFeedbacksTable() {
     if (countEl) countEl.textContent = fbs.length;
     tbody.innerHTML = fbs.length
       ? fbs
-          .map(
-            (fb) => `
+          .map((fb) => {
+            const isResolved = fb.status === 'RESOLVED';
+            const nextStatus = isResolved ? 'PENDING' : 'RESOLVED';
+            return `
         <tr>
           <td><strong>#${fb.id}</strong></td>
           <td>${escapeHtml(fb.food_name || 'Đánh giá chung')}</td>
           <td><span class="badge badge-warning">★ ${fb.rating || 5}/5</span></td>
           <td>${escapeHtml(fb.comment)}</td>
           <td>${escapeHtml(fb.contact_email || '-')}</td>
+          <td><span class="badge ${isResolved ? 'badge-success' : 'badge-secondary'}">${isResolved ? 'Đã xử lý' : 'Chờ xử lý'}</span></td>
           <td><small class="text-muted">${escapeHtml(fb.created_at)}</small></td>
-        </tr>`
-          )
+          <td>
+            <div class="action-group">
+              <button class="btn-action btn-action-edit" title="${isResolved ? 'Đánh dấu chờ xử lý' : 'Đánh dấu đã xử lý'}" onclick="toggleFeedbackStatus(${fb.id}, '${nextStatus}')">
+                <i class="fas ${isResolved ? 'fa-rotate-left' : 'fa-check'}"></i>
+              </button>
+              <button class="btn-action btn-action-delete" title="Xóa phản hồi" onclick="confirmDeleteFeedback(${fb.id})">
+                <i class="fas fa-trash"></i>
+              </button>
+            </div>
+          </td>
+        </tr>`;
+          })
           .join('')
-      : '<tr><td colspan="6" class="text-center text-muted">Chưa có phản hồi nào.</td></tr>';
+      : '<tr><td colspan="8" class="text-center text-muted">Chưa có phản hồi nào.</td></tr>';
   } catch (e) {
     showToast(e.message, 'error');
   }
+}
+
+async function toggleFeedbackStatus(id, nextStatus) {
+  try {
+    await apiFetch(`/admin/feedbacks/${id}/status`, {
+      method: 'PUT',
+      body: JSON.stringify({ status: nextStatus }),
+    });
+    showToast('Đã cập nhật trạng thái phản hồi!');
+    loadFeedbacksTable();
+  } catch (e) {
+    showToast(e.message, 'error');
+  }
+}
+
+function confirmDeleteFeedback(id) {
+  openConfirmModal({
+    title: 'Xóa phản hồi?',
+    message: `Bạn có chắc muốn xóa phản hồi #${id}?`,
+    okText: 'Xóa phản hồi',
+    onConfirm: async () => {
+      await apiFetch(`/admin/feedbacks/${id}`, { method: 'DELETE' });
+      showToast(`Đã xóa phản hồi #${id}.`);
+      await loadFeedbacksTable();
+    },
+  });
 }
 
 async function loadSettingsView() {
