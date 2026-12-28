@@ -40,29 +40,29 @@ def get_foods(
 
     if search:
         search_term = f"%{search}%"
-        matching_ing_food_ids = [
-            fi.food_id for fi in db.query(FoodIngredient.food_id).join(Ingredient).filter(
-                Ingredient.name.ilike(search_term)
-            ).all()
-        ]
+        matching_ing_food_subq = (
+            db.query(FoodIngredient.food_id)
+            .join(Ingredient)
+            .filter(Ingredient.name.ilike(search_term))
+        )
         query = query.filter(
             or_(
                 Food.name.ilike(search_term),
                 Food.khmer_name.ilike(search_term),
                 Food.short_description.ilike(search_term),
                 Food.flavor_profile.ilike(search_term),
-                Food.id.in_(matching_ing_food_ids)
+                Food.id.in_(matching_ing_food_subq)
             )
         )
 
     if ingredient:
         ing_term = f"%{ingredient}%"
-        matching_food_ids = [
-            fi.food_id for fi in db.query(FoodIngredient.food_id).join(Ingredient).filter(
-                Ingredient.name.ilike(ing_term)
-            ).all()
-        ]
-        query = query.filter(Food.id.in_(matching_food_ids))
+        matching_food_subq = (
+            db.query(FoodIngredient.food_id)
+            .join(Ingredient)
+            .filter(Ingredient.name.ilike(ing_term))
+        )
+        query = query.filter(Food.id.in_(matching_food_subq))
 
     if category_id:
         if category_id == 3:

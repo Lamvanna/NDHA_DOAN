@@ -157,7 +157,7 @@ class MekongFoodClassifier:
             self.transform(flipped),
         ]).to(self.device)
 
-        with torch.no_grad():
+        with torch.inference_mode():
             logits = self.model(batch)
             probabilities = torch.softmax(logits, dim=1).mean(dim=0)
 

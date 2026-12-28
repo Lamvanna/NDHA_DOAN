@@ -26,6 +26,7 @@ let allUsersData = [];
 let currentRecogStatus = '';
 let pendingConfirmAction = null;
 let lastDashboardData = null;
+let lastDashboardFetchedAt = 0;
 let recogChartMode = 'date';
 
 const CATEGORY_FA_ICONS = {
@@ -244,6 +245,9 @@ async function apiFetch(endpoint, options = {}) {
     const detail = (data && data.detail) || `Lỗi máy chủ (${res.status})`;
     throw new Error(detail);
   }
+  if (options.method && options.method !== 'GET') {
+    lastDashboardFetchedAt = 0;
+  }
   return data;
 }
 
@@ -382,12 +386,13 @@ function switchView(viewId) {
 }
 
 function refreshCurrentView() {
-  loadViewData(currentViewId);
+  lastDashboardFetchedAt = 0;
+  loadViewData(currentViewId, true);
   showToast('Đã làm mới dữ liệu!');
 }
 
-function loadViewData(viewId) {
-  if (viewId === 'view-dashboard') loadDashboard();
+function loadViewData(viewId, forceRefresh = false) {
+  if (viewId === 'view-dashboard') loadDashboard(forceRefresh);
   else if (viewId === 'view-foods') loadFoodsTable();
   else if (viewId === 'view-categories') loadCategoriesTable();
   else if (viewId === 'view-provinces') loadProvincesTable();
@@ -473,14 +478,23 @@ function setDashboardSkeleton(loading) {
   }
 }
 
-async function loadDashboard() {
+async function loadDashboard(forceRefresh = false) {
   const errBanner = document.getElementById('dashboard-error-banner');
   if (errBanner) errBanner.innerHTML = '';
-  setDashboardSkeleton(true);
+
+  const isCacheValid = !forceRefresh && lastDashboardData && (Date.now() - lastDashboardFetchedAt) < 15000;
+  if (!isCacheValid) {
+    setDashboardSkeleton(true);
+  }
 
   try {
-    const stats = await apiFetch('/admin/dashboard');
+    const stats = isCacheValid
+      ? lastDashboardData
+      : await apiFetch(forceRefresh ? '/admin/dashboard?refresh=true' : '/admin/dashboard');
     lastDashboardData = stats || {};
+    if (!isCacheValid) {
+      lastDashboardFetchedAt = Date.now();
+    }
 
     document.getElementById('stat-total-users').textContent = (stats?.total_users ?? 0).toLocaleString('vi-VN');
     document.getElementById('stat-total-foods').textContent = (stats?.total_foods ?? 0).toLocaleString('vi-VN');

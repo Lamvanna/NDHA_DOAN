@@ -78,8 +78,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
       );
     }
 
-    final favProvider = context.watch<FavoriteProvider>();
-    final isFav = favProvider.isFavorite(food.id);
+    final isFav = context.select<FavoriteProvider, bool>((p) => p.isFavorite(food.id));
 
     // Build deduplicated gallery items (supports both initialFood primaryImage and full FoodDetail.images)
     final List<Map<String, String>> galleryItems = [];
@@ -134,13 +133,18 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                               },
                               itemBuilder: (context, index) {
                                 final item = galleryItems[index];
+                                final imgWidget = Image.network(
+                                  item['url']!,
+                                  fit: BoxFit.cover,
+                                  cacheWidth: 960,
+                                  gaplessPlayback: true,
+                                  errorBuilder: (_, __, ___) => _buildImagePlaceholder(),
+                                );
                                 return GestureDetector(
                                   onTap: () => _openGalleryLightbox(galleryItems, index),
-                                  child: Image.network(
-                                    item['url']!,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => _buildImagePlaceholder(),
-                                  ),
+                                  child: index == 0
+                                      ? Hero(tag: 'food-img-${food.id}', child: imgWidget)
+                                      : imgWidget,
                                 );
                               },
                             )
@@ -204,7 +208,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
 
                             // Top Right Favorite Button
                             GestureDetector(
-                              onTap: () => favProvider.toggleFavorite(food),
+                              onTap: () => context.read<FavoriteProvider>().toggleFavorite(food),
                               child: Container(
                                 width: 40,
                                 height: 40,

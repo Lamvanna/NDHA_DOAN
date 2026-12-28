@@ -13,6 +13,9 @@ import 'screens/main_navigation_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // Cap decoded image cache to 100 MB / 200 entries for smooth 60/120Hz scrolling without OOM
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 100 << 20;
+  PaintingBinding.instance.imageCache.maximumSize = 200;
   runApp(const MekongFoodApp());
 }
 

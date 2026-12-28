@@ -22,13 +22,12 @@ class FoodCard extends StatelessWidget {
     if (count >= 1000) {
       return '${(count / 1000).toStringAsFixed(1)}k';
     }
-    return count > 0 ? '$count' : '120';
+    return '$count';
   }
 
   @override
   Widget build(BuildContext context) {
-    final favProvider = context.watch<FavoriteProvider>();
-    final isFav = favProvider.isFavorite(food.id);
+    final isFav = context.select<FavoriteProvider, bool>((p) => p.isFavorite(food.id));
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = isDark ? const Color(0xFF1E3326) : Colors.white;
     final borderColor = isDark ? const Color(0xFF2E4B39) : const Color(0xFFE9ECE6);
@@ -43,7 +42,7 @@ class FoodCard extends StatelessWidget {
     final double rating = (food.id % 5 == 0) ? 4.9 : (food.id % 3 == 0) ? 4.7 : 4.8;
     final String viewsStr = _formatViewCount(food.viewCount);
 
-    return GestureDetector(
+    return _ScaleTapCard(
       onTap: () {
         Navigator.push(
           context,
@@ -83,13 +82,27 @@ class FoodCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  child: imgUrl.isNotEmpty
-                      ? Image.network(
-                          imgUrl,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => _placeholderImage(),
-                        )
-                      : _placeholderImage(),
+                  child: Hero(
+                    tag: 'food-img-${food.id}',
+                    child: imgUrl.isNotEmpty
+                        ? Image.network(
+                            imgUrl,
+                            fit: BoxFit.cover,
+                            cacheWidth: isHorizontal ? 340 : 480,
+                            gaplessPlayback: true,
+                            frameBuilder: (context, child, frame, wasSync) {
+                              if (wasSync) return child;
+                              return AnimatedOpacity(
+                                opacity: frame == null ? 0.0 : 1.0,
+                                duration: const Duration(milliseconds: 180),
+                                curve: Curves.easeOut,
+                                child: child,
+                              );
+                            },
+                            errorBuilder: (_, __, ___) => _placeholderImage(),
+                          )
+                        : _placeholderImage(),
+                  ),
                 ),
 
                 // Khmer specialty badge (only shown in larger grid cards to keep compact home strip clean)
@@ -120,7 +133,7 @@ class FoodCard extends StatelessWidget {
                   top: 6,
                   right: 6,
                   child: GestureDetector(
-                    onTap: () => favProvider.toggleFavorite(food),
+                    onTap: () => context.read<FavoriteProvider>().toggleFavorite(food),
                     child: Container(
                       width: isHorizontal ? 24 : 28,
                       height: isHorizontal ? 24 : 28,
@@ -240,6 +253,37 @@ class FoodCard extends StatelessWidget {
   Widget _placeholderImage() {
     return Center(
       child: Icon(Icons.restaurant_rounded, size: 32, color: AppTheme.primaryGreen.withOpacity(0.4)),
+    );
+  }
+}
+
+class _ScaleTapCard extends StatefulWidget {
+  final Widget child;
+  final VoidCallback onTap;
+
+  const _ScaleTapCard({required this.child, required this.onTap});
+
+  @override
+  State<_ScaleTapCard> createState() => _ScaleTapCardState();
+}
+
+class _ScaleTapCardState extends State<_ScaleTapCard> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.of(context).disableAnimations;
+    return GestureDetector(
+      onTapDown: (_) => reduceMotion ? null : setState(() => _pressed = true),
+      onTapUp: (_) => _pressed ? setState(() => _pressed = false) : null,
+      onTapCancel: () => _pressed ? setState(() => _pressed = false) : null,
+      onTap: widget.onTap,
+      child: AnimatedScale(
+        scale: _pressed ? 0.97 : 1.0,
+        duration: const Duration(milliseconds: 110),
+        curve: Curves.easeOutCubic,
+        child: widget.child,
+      ),
     );
   }
 }

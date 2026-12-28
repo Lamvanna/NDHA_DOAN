@@ -18,7 +18,7 @@ from typing import List, Literal, Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, joinedload, selectinload
-from sqlalchemy import func, desc, or_
+from sqlalchemy import case, func, desc, or_
 from app.core.config import APP_STARTED_AT, settings
 from app.db.session import engine, get_db
 from app.models.models import (
@@ -75,32 +75,61 @@ def _build_user_detail(db: Session, user: User) -> dict:
     }
 
 
+_DASHBOARD_CACHE: dict = {"ts": 0.0, "data": None}
+_DASHBOARD_TTL_SECONDS = 15.0
+
+
 @router.get("/dashboard", response_model=AdminDashboardStats)
 def get_dashboard_stats(
+    refresh: bool = Query(False, description="Bỏ qua cache ngắn hạn để lấy số liệu mới nhất"),
     db: Session = Depends(get_db),
     admin: User = Depends(get_current_admin)
 ):
     """
     Thống kê tổng hợp cho Dashboard Quản Trị (phục vụ biểu đồ Chart.js):
     Toàn bộ số liệu đều lấy trực tiếp từ cơ sở dữ liệu (0 khi chưa có dữ liệu).
+    Tối ưu gom truy vấn SQL + cache ngắn 15s giảm độ trễ mạng Neon PostgreSQL.
     """
-    total_foods = db.query(Food).count()
-    total_users = db.query(User).count()
-    total_recog = db.query(RecognitionHistory).count()
-    success_recog = db.query(RecognitionHistory).filter(RecognitionHistory.status == "SUCCESS").count()
-    low_conf_recog = db.query(RecognitionHistory).filter(RecognitionHistory.status == "LOW_CONFIDENCE").count()
+    now_mono = time.monotonic()
+    if not refresh and _DASHBOARD_CACHE["data"] is not None and (now_mono - _DASHBOARD_CACHE["ts"]) < _DASHBOARD_TTL_SECONDS:
+        return _DASHBOARD_CACHE["data"]
 
-    rate = (success_recog / total_recog * 100.0) if total_recog > 0 else 0.0
-    total_views = int(db.query(func.coalesce(func.sum(Food.view_count), 0)).scalar() or 0)
     seven_days_ago = datetime.utcnow() - timedelta(days=7)
-    new_users_7d = db.query(User).filter(User.created_at >= seven_days_ago).count()
-    active_users = db.query(User).filter(User.is_active == True).count()
-    avg_inf = db.query(func.avg(RecognitionHistory.inference_time_ms)).filter(
-        RecognitionHistory.inference_time_ms.isnot(None)
-    ).scalar()
+    today = datetime.utcnow().date()
+    seven_day_start = datetime.combine(today - timedelta(days=6), datetime.min.time())
+
+    total_foods, total_views = db.query(
+        func.count(Food.id),
+        func.coalesce(func.sum(Food.view_count), 0),
+    ).one()
+    total_foods = int(total_foods or 0)
+    total_views = int(total_views or 0)
+
+    total_users, active_users, new_users_7d = db.query(
+        func.count(User.id),
+        func.coalesce(func.sum(case((User.is_active == True, 1), else_=0)), 0),
+        func.coalesce(func.sum(case((User.created_at >= seven_days_ago, 1), else_=0)), 0),
+    ).one()
+    total_users = int(total_users or 0)
+    active_users = int(active_users or 0)
+    new_users_7d = int(new_users_7d or 0)
+
+    total_recog, success_recog, low_conf_recog, avg_inf = db.query(
+        func.count(RecognitionHistory.id),
+        func.coalesce(func.sum(case((RecognitionHistory.status == "SUCCESS", 1), else_=0)), 0),
+        func.coalesce(func.sum(case((RecognitionHistory.status == "LOW_CONFIDENCE", 1), else_=0)), 0),
+        func.avg(RecognitionHistory.inference_time_ms),
+    ).one()
+    total_recog = int(total_recog or 0)
+    success_recog = int(success_recog or 0)
+    low_conf_recog = int(low_conf_recog or 0)
+    rate = (success_recog / total_recog * 100.0) if total_recog > 0 else 0.0
     avg_inference_ms = round(float(avg_inf or 0.0), 1)
-    total_favorites = db.query(Favorite).count()
-    pending_feedbacks = db.query(Feedback).filter(Feedback.status == "PENDING").count()
+
+    total_favorites = int(db.query(func.count(Favorite.id)).scalar() or 0)
+    pending_feedbacks = int(
+        db.query(func.count(Feedback.id)).filter(Feedback.status == "PENDING").scalar() or 0
+    )
 
     # Top 6 recognized foods
     top_foods = db.query(
@@ -112,17 +141,31 @@ def get_dashboard_stats(
         for f in top_foods
     ]
 
-    # Activity over last 7 days (real counts)
-    today = datetime.utcnow().date()
+    # Activity & new users over last 7 days via 2 GROUP BY queries (replaces 14 queries)
+    rec_day_rows = (
+        db.query(func.date(RecognitionHistory.created_at), func.count(RecognitionHistory.id))
+        .filter(RecognitionHistory.created_at >= seven_day_start)
+        .group_by(func.date(RecognitionHistory.created_at))
+        .all()
+    )
+    rec_by_day = {str(d): int(c) for d, c in rec_day_rows if d is not None}
+
+    usr_day_rows = (
+        db.query(func.date(User.created_at), func.count(User.id))
+        .filter(User.created_at >= seven_day_start)
+        .group_by(func.date(User.created_at))
+        .all()
+    )
+    usr_by_day = {str(d): int(c) for d, c in usr_day_rows if d is not None}
+
     activity_by_date = []
     users_by_date = []
     for i in range(6, -1, -1):
         day = today - timedelta(days=i)
+        day_key = day.isoformat()
         day_str = day.strftime("%d/%m")
-        rec_cnt = db.query(RecognitionHistory).filter(func.date(RecognitionHistory.created_at) == day).count()
-        usr_cnt = db.query(User).filter(func.date(User.created_at) == day).count()
-        activity_by_date.append({"date": day_str, "count": rec_cnt})
-        users_by_date.append({"date": day_str, "count": usr_cnt})
+        activity_by_date.append({"date": day_str, "count": rec_by_day.get(day_key, 0)})
+        users_by_date.append({"date": day_str, "count": usr_by_day.get(day_key, 0)})
 
     # Recognitions by month (last 6 months, oldest -> newest)
     month_keys = []
@@ -148,22 +191,24 @@ def get_dashboard_stats(
         for (y, m) in month_keys
     ]
 
-    # Foods by category
-    cats = db.query(Category).all()
-    cat_counts = dict(
-        db.query(Food.category_id, func.count(Food.id)).group_by(Food.category_id).all()
+    # Foods by category & province via single JOIN + GROUP BY each
+    cat_rows = (
+        db.query(Category.name, func.count(Food.id))
+        .outerjoin(Food, Food.category_id == Category.id)
+        .group_by(Category.id, Category.name)
+        .order_by(Category.id.asc())
+        .all()
     )
-    foods_by_cat = [{"category": c.name, "count": cat_counts.get(c.id, 0)} for c in cats]
+    foods_by_cat = [{"category": name, "count": int(cnt)} for name, cnt in cat_rows]
 
-    # Foods by province
-    provs = db.query(Province).all()
-    prov_counts = dict(
-        db.query(Food.province_id, func.count(Food.id)).group_by(Food.province_id).all()
+    prov_rows = (
+        db.query(Province.name, func.count(Food.id))
+        .join(Food, Food.province_id == Province.id)
+        .group_by(Province.id, Province.name)
+        .order_by(Province.id.asc())
+        .all()
     )
-    foods_by_prov = [
-        {"province": p.name, "count": prov_counts[p.id]}
-        for p in provs if prov_counts.get(p.id, 0) > 0
-    ]
+    foods_by_prov = [{"province": name, "count": int(cnt)} for name, cnt in prov_rows if cnt > 0]
 
     # Recent activity feed (max 10, newest first)
     feed_items = []
@@ -225,7 +270,7 @@ def get_dashboard_stats(
     feed_items.sort(key=lambda x: x[0], reverse=True)
     recent_activity = [item for _, item in feed_items[:10]]
 
-    return AdminDashboardStats(
+    result = AdminDashboardStats(
         total_foods=total_foods,
         total_users=total_users,
         total_recognitions=total_recog,
@@ -246,6 +291,9 @@ def get_dashboard_stats(
         recognitions_by_month=recognitions_by_month,
         recent_activity=recent_activity,
     )
+    _DASHBOARD_CACHE["ts"] = now_mono
+    _DASHBOARD_CACHE["data"] = result
+    return result
 
 
 class UserAdminUpdatePayload(BaseModel):

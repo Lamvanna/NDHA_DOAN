@@ -9,6 +9,7 @@ import time
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from app.core.config import settings
 from app.db.init_db import init_db
@@ -58,6 +59,9 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+# GZip compression for faster API payloads over network
+app.add_middleware(GZipMiddleware, minimum_size=500)
+
 # CORS Middleware for Flutter Mobile App & Admin Web
 _allowed_origins = settings.allowed_origins_list
 app.add_middleware(
@@ -73,6 +77,8 @@ app.add_middleware(
 async def request_logging_middleware(request: Request, call_next):
     start = time.perf_counter()
     response = await call_next(request)
+    if response.status_code == 200 and request.url.path.startswith("/uploads/"):
+        response.headers.setdefault("Cache-Control", "public, max-age=86400")
     duration_ms = (time.perf_counter() - start) * 1000.0
     logger.info(
         "%s %s -> %s (%.1fms)",

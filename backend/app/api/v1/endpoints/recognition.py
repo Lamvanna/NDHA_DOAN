@@ -10,6 +10,7 @@ import uuid
 from typing import List, Optional
 from PIL import Image
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, status
+from starlette.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session, joinedload, selectinload
 from sqlalchemy import desc
 from app.db.session import get_db
@@ -80,8 +81,12 @@ async def predict_food(
 
     relative_url = f"/uploads/recognition/{unique_filename}"
 
-    # 3. Real AI Computer Vision Inference
-    pred_result = classifier_service.predict(saved_filepath, confidence_threshold=settings.AI_CONFIDENCE_THRESHOLD)
+    # 4. Real AI Computer Vision Inference (offload CPU-bound PyTorch work from event loop)
+    pred_result = await run_in_threadpool(
+        classifier_service.predict,
+        saved_filepath,
+        settings.AI_CONFIDENCE_THRESHOLD,
+    )
 
     status_str = pred_result["status"]
     confidence = pred_result["confidence_score"]
