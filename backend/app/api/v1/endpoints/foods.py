@@ -13,10 +13,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session, joinedload, selectinload
 from sqlalchemy import or_, desc
 from app.db.session import get_db
-from app.models.models import Food, FoodImage, Category, Province, Favorite, FoodIngredient, Ingredient, User
+from app.models.models import Food, FoodImage, FoodEmbedding, Category, Province, Favorite, FoodIngredient, Ingredient, User
 from app.schemas.schemas import FoodListItem, FoodDetail, FoodCreate, FoodUpdate, FoodImageResponse, IngredientResponse
 from app.api.deps import get_current_user_optional, get_current_admin
 from app.services.activity_log import log_activity
+from app.services.embedding_store import invalidate_embeddings_cache
 
 router = APIRouter()
 
@@ -329,7 +330,9 @@ def delete_food(
         raise HTTPException(status_code=404, detail="Không tìm thấy món ăn.")
 
     food_name = food.name
+    db.query(FoodEmbedding).filter(FoodEmbedding.food_id == id).delete()
     db.delete(food)
     db.commit()
+    invalidate_embeddings_cache()
     log_activity(db, admin, "DELETE", "food", id, f"Xóa món ăn '{food_name}'")
     return None

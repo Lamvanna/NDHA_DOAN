@@ -22,13 +22,14 @@ from sqlalchemy import case, func, desc, or_
 from app.core.config import APP_STARTED_AT, settings
 from app.db.session import engine, get_db
 from app.models.models import (
-    ActivityLog, User, Role, Food, Category, Province, FoodImage, Ingredient, FoodIngredient,
+    ActivityLog, User, Role, Food, Category, Province, FoodImage, FoodEmbedding, Ingredient, FoodIngredient,
     RecognitionHistory, RecognitionResult, AIModel, Feedback, Favorite, Notification
 )
 from app.schemas.schemas import AdminDashboardStats, AIModelItem
 from app.api.deps import get_current_admin
 from app.services.activity_log import log_activity
 from app.services.ai_inference import classifier_service
+from app.services.embedding_store import index_food_image_embedding, invalidate_embeddings_cache
 
 router = APIRouter()
 
@@ -775,8 +776,14 @@ async def upload_food_image(
     db.add(new_img)
     db.commit()
     db.refresh(new_img)
+    indexed = index_food_image_embedding(db, food_id, new_img.id, filepath)
     log_activity(db, admin, "CREATE", "food_image", new_img.id, f"Tải ảnh cho món '{food.name}'")
-    return {"id": new_img.id, "image_url": new_img.image_url, "is_primary": new_img.is_primary}
+    return {
+        "id": new_img.id,
+        "image_url": new_img.image_url,
+        "is_primary": new_img.is_primary,
+        "embedding_indexed": indexed,
+    }
 
 
 @router.delete("/images/{image_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -789,8 +796,10 @@ def delete_food_image(
     img = db.query(FoodImage).filter(FoodImage.id == image_id).first()
     if not img:
         raise HTTPException(status_code=404, detail="Không tìm thấy hình ảnh.")
+    db.query(FoodEmbedding).filter(FoodEmbedding.food_image_id == image_id).delete()
     db.delete(img)
     db.commit()
+    invalidate_embeddings_cache()
     log_activity(db, admin, "DELETE", "food_image", image_id, f"Xóa ảnh món ăn #{image_id}")
     return None
 

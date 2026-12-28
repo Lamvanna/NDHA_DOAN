@@ -19,6 +19,7 @@ from app.core.rate_limit import predict_limiter
 from app.models.models import Food, RecognitionHistory, RecognitionResult, User
 from app.schemas.schemas import RecognitionResponse, RecognitionHistoryItem, TopPrediction, FoodDetail
 from app.services.ai_inference import classifier_service
+from app.services.embedding_store import get_dynamic_embeddings
 from app.api.deps import get_current_user_optional, get_current_user
 from app.api.v1.endpoints.foods import get_food_detail
 
@@ -81,11 +82,13 @@ async def predict_food(
 
     relative_url = f"/uploads/recognition/{unique_filename}"
 
-    # 4. Real AI Computer Vision Inference (offload CPU-bound PyTorch work from event loop)
+    # 4. Real AI Computer Vision Inference (trained 25 classes + dynamic food embeddings)
+    dynamic_embeddings = get_dynamic_embeddings(db)
     pred_result = await run_in_threadpool(
         classifier_service.predict,
         saved_filepath,
         settings.AI_CONFIDENCE_THRESHOLD,
+        dynamic_embeddings,
     )
 
     status_str = pred_result["status"]

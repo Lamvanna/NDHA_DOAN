@@ -214,3 +214,104 @@ def test_system_endpoints_and_activity_logs(client, admin_ctx):
     finally:
         settings.AI_CONFIDENCE_THRESHOLD = orig_threshold
         _cleanup_activity_logs(mark)
+
+
+def test_hybrid_dynamic_dish_embedding_recognition(client, admin_ctx):
+    import io
+    from PIL import Image, ImageDraw
+    from app.models.models import Food, FoodEmbedding, FoodImage, RecognitionHistory, RecognitionResult, Category, Province
+
+    db = SessionLocal()
+    cat = db.query(Category).first()
+    prov = db.query(Province).first()
+    db.close()
+
+    unique_label = f"__hybrid_dish_{os.getpid()}__"
+    food_id = None
+    uploaded_food_img_path = None
+    recog_img_path = None
+    mark = _max_activity_log_id()
+
+    try:
+        # 1. Create a brand new dish not in the 25 trained classes
+        res_food = client.post(
+            "/api/foods",
+            headers=admin_ctx["headers"],
+            json={
+                "name": "Món Thử Nghiệm Hybrid",
+                "slug": unique_label,
+                "ai_class_label": unique_label,
+                "short_description": "Món mới thêm qua Admin",
+                "description": "Mô tả chi tiết món mới",
+                "category_id": cat.id,
+                "province_id": prov.id,
+                "is_khmer_specialty": False,
+                "is_featured": False,
+            },
+        )
+        assert res_food.status_code == 201, res_food.text
+        food_id = res_food.json()["id"]
+
+        # 2. Upload a sample image for this new dish -> auto-indexes MobileNetV3 embedding
+        sample_img = Image.new("RGB", (160, 160), (245, 215, 110))
+        draw = ImageDraw.Draw(sample_img)
+        draw.ellipse([25, 25, 135, 135], fill=(210, 80, 45))
+        draw.rectangle([55, 55, 105, 105], fill=(40, 140, 70))
+        buf_sample = io.BytesIO()
+        sample_img.save(buf_sample, format="JPEG")
+        buf_sample.seek(0)
+
+        res_up = client.post(
+            f"/api/admin/foods/{food_id}/image",
+            headers=admin_ctx["headers"],
+            files={"image": ("sample.jpg", buf_sample.getvalue(), "image/jpeg")},
+            data={"caption": "Mẫu hybrid", "is_primary": "true"},
+        )
+        assert res_up.status_code == 201, res_up.text
+        up_data = res_up.json()
+        assert up_data["embedding_indexed"] is True
+        uploaded_food_img_path = os.path.join(settings.FOOD_UPLOADS_DIR, os.path.basename(up_data["image_url"]))
+
+        # 3. Query /api/recognition/predict with a slightly different image (crop/resize)
+        query_img = sample_img.crop((8, 8, 152, 152)).resize((180, 180))
+        buf_query = io.BytesIO()
+        query_img.save(buf_query, format="JPEG")
+        buf_query.seek(0)
+
+        res_pred = client.post(
+            "/api/recognition/predict",
+            files={"image": ("query.jpg", buf_query.getvalue(), "image/jpeg")},
+        )
+        assert res_pred.status_code == 200, res_pred.text
+        pred = res_pred.json()
+        recog_img_path = os.path.join(settings.RECOGNITION_UPLOADS_DIR, os.path.basename(pred["input_image_url"]))
+
+        assert pred["status"] == "SUCCESS"
+        assert pred["top_predictions"][0]["class_label"] == unique_label
+        assert pred["predicted_food"] is not None
+        assert pred["predicted_food"]["id"] == food_id
+    finally:
+        db_clean = SessionLocal()
+        try:
+            if food_id:
+                hist_ids = [
+                    h.id for h in db_clean.query(RecognitionHistory.id).filter(
+                        RecognitionHistory.predicted_food_id == food_id
+                    ).all()
+                ]
+                if hist_ids:
+                    db_clean.query(RecognitionResult).filter(RecognitionResult.history_id.in_(hist_ids)).delete(synchronize_session=False)
+                    db_clean.query(RecognitionHistory).filter(RecognitionHistory.id.in_(hist_ids)).delete(synchronize_session=False)
+                db_clean.query(FoodEmbedding).filter(FoodEmbedding.food_id == food_id).delete(synchronize_session=False)
+                db_clean.query(FoodImage).filter(FoodImage.food_id == food_id).delete(synchronize_session=False)
+                food_obj = db_clean.query(Food).filter(Food.id == food_id).first()
+                if food_obj:
+                    db_clean.delete(food_obj)
+            db_clean.commit()
+        finally:
+            db_clean.close()
+
+        for p in (uploaded_food_img_path, recog_img_path):
+            if p and os.path.exists(p):
+                os.remove(p)
+        _cleanup_activity_logs(mark)

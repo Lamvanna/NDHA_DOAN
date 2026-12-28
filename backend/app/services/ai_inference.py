@@ -8,10 +8,11 @@ import os
 import sys
 import json
 import time
-from typing import Dict, Any, List, Tuple
+from typing import Dict, Any, List, Optional, Tuple
 from PIL import Image, ImageOps
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 from torchvision import transforms
 
 # Ensure ai_training models can be imported
@@ -97,7 +98,61 @@ class MekongFoodClassifier:
         self.model.eval()
         print(f"[AI Service] Successfully loaded weights from {self.weights_path} with {num_classes} classes.")
 
-    def predict(self, image_path: str, confidence_threshold: float = 0.35) -> Dict[str, Any]:
+    def _build_tta_batch(self, pil_image: Image.Image) -> torch.Tensor:
+        w, h = pil_image.size
+        crop_side = int(min(w, h) * 0.85)
+        left = max(0, (w - crop_side) // 2)
+        top = max(0, (h - crop_side) // 2)
+        center_crop = pil_image.crop((left, top, left + crop_side, top + crop_side)) if crop_side >= 64 else pil_image
+        flipped = pil_image.transpose(Image.FLIP_LEFT_RIGHT)
+        return torch.stack([
+            self.transform(pil_image),
+            self.transform(center_crop),
+            self.transform(flipped),
+        ]).to(self.device)
+
+    def _forward_embedding_and_probs(self, batch: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+        """Single forward pass yielding both L2-normalized feature embedding and class probabilities."""
+        backbone = getattr(self.model, "backbone", None)
+        if backbone is not None and hasattr(backbone, "features") and hasattr(backbone, "classifier"):
+            feat = backbone.features(batch)
+            feat = backbone.avgpool(feat)
+            feat = torch.flatten(feat, 1)
+            # classifier[0..2] produces the 1024-d representation prior to the final linear head
+            emb = backbone.classifier[0](feat)
+            emb = backbone.classifier[1](emb)
+            emb = backbone.classifier[2](emb)
+            logits = backbone.classifier[3](emb)
+            mean_emb = F.normalize(emb.mean(dim=0), p=2, dim=0)
+            probs = torch.softmax(logits, dim=1).mean(dim=0)
+            return mean_emb, probs
+
+        logits = self.model(batch)
+        probs = torch.softmax(logits, dim=1).mean(dim=0)
+        return F.normalize(logits.mean(dim=0), p=2, dim=0), probs
+
+    def extract_embedding(self, image_path: str) -> Optional[List[float]]:
+        """Extracts an L2-normalized MobileNetV3 feature embedding vector from a food image."""
+        if not os.path.exists(image_path):
+            return None
+        try:
+            with Image.open(image_path) as img:
+                pil_image = ImageOps.exif_transpose(img).convert("RGB")
+                if pil_image.width < 32 or pil_image.height < 32:
+                    return None
+                batch = self._build_tta_batch(pil_image)
+            with torch.inference_mode():
+                mean_emb, _ = self._forward_embedding_and_probs(batch)
+            return [round(float(v), 6) for v in mean_emb.cpu().tolist()]
+        except Exception:
+            return None
+
+    def predict(
+        self,
+        image_path: str,
+        confidence_threshold: float = 0.35,
+        dynamic_embeddings: Optional[List[Dict[str, Any]]] = None,
+    ) -> Dict[str, Any]:
         """
         Runs real PyTorch inference on the provided image file.
         Returns:
@@ -144,45 +199,81 @@ class MekongFoodClassifier:
 
         # Test-Time Augmentation (TTA): original + center crop + horizontal flip for robust camera predictions
         t_start = time.perf_counter()
-        w, h = pil_image.size
-        crop_side = int(min(w, h) * 0.85)
-        left = max(0, (w - crop_side) // 2)
-        top = max(0, (h - crop_side) // 2)
-        center_crop = pil_image.crop((left, top, left + crop_side, top + crop_side)) if crop_side >= 64 else pil_image
-        flipped = pil_image.transpose(Image.FLIP_LEFT_RIGHT)
-
-        batch = torch.stack([
-            self.transform(pil_image),
-            self.transform(center_crop),
-            self.transform(flipped),
-        ]).to(self.device)
+        batch = self._build_tta_batch(pil_image)
 
         with torch.inference_mode():
-            logits = self.model(batch)
-            probabilities = torch.softmax(logits, dim=1).mean(dim=0)
+            query_emb, probabilities = self._forward_embedding_and_probs(batch)
 
-        t_end = time.perf_counter()
-        latency_ms = round((t_end - t_start) * 1000.0, 2)
+        # 1. Trained 25-class candidates
+        candidates_by_label: Dict[str, Dict[str, Any]] = {}
+        top_k_trained = min(5, len(self.class_names))
+        top_probs, top_indices = torch.topk(probabilities, k=top_k_trained)
+        trained_label_set = set(self.class_names)
 
-        # Get top 3 predictions
-        top_k = min(3, len(self.class_names))
-        top_probs, top_indices = torch.topk(probabilities, k=top_k)
-
-        top_predictions: List[Dict[str, Any]] = []
-        for rank, (prob, idx) in enumerate(zip(top_probs, top_indices), start=1):
+        for prob, idx in zip(top_probs, top_indices):
             prob_float = float(prob.item())
             class_label = self.class_names[idx.item()]
             meta = self.classes_meta.get(class_label, {})
-
-            top_predictions.append({
-                "rank": rank,
+            candidates_by_label[class_label] = {
                 "class_label": class_label,
                 "class_name_vn": meta.get("name_vn", class_label),
                 "name_khmer": meta.get("name_khmer", ""),
                 "province_name": meta.get("province", ""),
                 "slug": meta.get("slug", class_label),
                 "probability": round(prob_float, 4),
-                "percentage": f"{prob_float * 100.0:.1f}%"
+                "percentage": f"{prob_float * 100.0:.1f}%",
+                "source": "classifier",
+            }
+
+        # 2. Vectorized Cosine Similarity against dynamic food embeddings (O(1) matrix multiply, <1ms)
+        if dynamic_embeddings:
+            valid_entries = [e for e in dynamic_embeddings if e.get("embedding") and len(e["embedding"]) == query_emb.shape[0]]
+            if valid_entries:
+                emb_matrix = torch.tensor(
+                    [e["embedding"] for e in valid_entries],
+                    dtype=query_emb.dtype,
+                    device=self.device,
+                )
+                emb_matrix = F.normalize(emb_matrix, p=2, dim=1)
+                sims = torch.mv(emb_matrix, query_emb).cpu().tolist()
+
+                best_per_label: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+                for sim, entry in zip(sims, valid_entries):
+                    lbl = entry["class_label"]
+                    if lbl in trained_label_set:
+                        continue  # Trained classes already use calibrated softmax head
+                    if lbl not in best_per_label or sim > best_per_label[lbl][0]:
+                        best_per_label[lbl] = (float(sim), entry)
+
+                for lbl, (sim, entry) in best_per_label.items():
+                    if sim >= 0.42:
+                        score = max(0.0, min(0.98, sim))
+                        candidates_by_label[lbl] = {
+                            "class_label": lbl,
+                            "class_name_vn": entry.get("name_vn", lbl),
+                            "name_khmer": entry.get("name_khmer", ""),
+                            "province_name": entry.get("province_name", ""),
+                            "slug": entry.get("slug", lbl),
+                            "probability": round(score, 4),
+                            "percentage": f"{score * 100.0:.1f}%",
+                            "source": "embedding",
+                        }
+
+        t_end = time.perf_counter()
+        latency_ms = round((t_end - t_start) * 1000.0, 2)
+
+        ranked = sorted(candidates_by_label.values(), key=lambda c: c["probability"], reverse=True)[:3]
+        top_predictions: List[Dict[str, Any]] = []
+        for rank, item in enumerate(ranked, start=1):
+            top_predictions.append({
+                "rank": rank,
+                "class_label": item["class_label"],
+                "class_name_vn": item["class_name_vn"],
+                "name_khmer": item["name_khmer"],
+                "province_name": item["province_name"],
+                "slug": item["slug"],
+                "probability": item["probability"],
+                "percentage": item["percentage"],
             })
 
         best_prediction = top_predictions[0]

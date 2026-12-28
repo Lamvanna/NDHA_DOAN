@@ -232,6 +232,20 @@ class AIModel(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
 
+class FoodEmbedding(Base):
+    __tablename__ = "food_embeddings"
+
+    id = Column(Integer, primary_key=True, index=True)
+    food_id = Column(Integer, ForeignKey("foods.id", ondelete="CASCADE"), nullable=False, index=True)
+    food_image_id = Column(Integer, ForeignKey("food_images.id", ondelete="CASCADE"), nullable=True, index=True)
+    embedding_json = Column(Text, nullable=False)
+    model_version = Column(String(50), default="MobileNetV3-Mekong-v1.0")
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    food = relationship("Food")
+    food_image = relationship("FoodImage")
+
+
 class ActivityLog(Base):
     """Nhật ký thao tác của quản trị viên (bảng mới, tạo qua create_all)."""
     __tablename__ = "activity_logs"
