@@ -41,7 +41,7 @@ class _AnalyzingScreenState extends State<AnalyzingScreen> with SingleTickerProv
 
     if (success && recognitionProvider.lastResult != null) {
       final res = recognitionProvider.lastResult!;
-      if (res.status == 'SUCCESS') {
+      if (res.status == 'SUCCESS' || res.status == 'LOW_CONFIDENCE') {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(builder: (_) => RecognitionResultScreen(result: res, imagePath: widget.imagePath)),
@@ -51,8 +51,11 @@ class _AnalyzingScreenState extends State<AnalyzingScreen> with SingleTickerProv
           context,
           MaterialPageRoute(builder: (_) => RecognitionFailedScreen(
             imagePath: widget.imagePath,
-            reason: res.message,
+            reason: res.message.isNotEmpty
+                ? res.message
+                : 'Ảnh chưa đủ rõ để nhận diện món ăn.',
             topPredictions: res.topPredictions,
+            isError: res.status == 'INVALID_IMAGE',
           )),
         );
       }
@@ -62,6 +65,7 @@ class _AnalyzingScreenState extends State<AnalyzingScreen> with SingleTickerProv
         MaterialPageRoute(builder: (_) => RecognitionFailedScreen(
           imagePath: widget.imagePath,
           reason: recognitionProvider.errorMessage ?? 'Không thể kết nối đến máy chủ nhận dạng AI.',
+          isError: true,
         )),
       );
     }

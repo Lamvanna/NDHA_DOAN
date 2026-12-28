@@ -527,7 +527,7 @@ class _FavoriteFoodsScreenState extends State<FavoriteFoodsScreen> {
     }
 
     final double rating = (food.id % 5 == 0) ? 4.9 : (food.id % 3 == 0) ? 4.7 : 4.8;
-    final String viewsStr = food.viewCount > 0 ? '${food.viewCount} lượt đánh giá' : '120 lượt đánh giá';
+    final String viewsStr = '${food.viewCount} lượt xem';
 
     return GestureDetector(
       onTap: () {

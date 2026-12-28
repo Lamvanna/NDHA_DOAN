@@ -4,7 +4,15 @@ Handles environment variables, security tokens, and file upload locations.
 """
 
 import os
+import time
+from typing import List
 from pydantic import BaseModel
+
+# Process start time (used for uptime in /api/admin/system-info)
+APP_STARTED_AT: float = time.time()
+
+# Insecure development fallback; a warning is logged at startup when it is in use.
+DEFAULT_SECRET_KEY = "mekong_food_ai_super_secret_jwt_key_2026_thesis"
 
 
 def _load_dotenv_file() -> None:
@@ -31,7 +39,7 @@ class Settings(BaseModel):
     API_V1_STR: str = "/api"
     
     # Security
-    SECRET_KEY: str = os.getenv("SECRET_KEY", "mekong_food_ai_super_secret_jwt_key_2026_thesis")
+    SECRET_KEY: str = os.getenv("SECRET_KEY", DEFAULT_SECRET_KEY)
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7 # 7 days
     
@@ -55,13 +63,31 @@ class Settings(BaseModel):
         "MODEL_WEIGHTS_PATH",
         os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), "ai_training", "weights", "mobilenetv3_mekong.pt")
     )
-    AI_CONFIDENCE_THRESHOLD: float = 0.35
+    AI_CONFIDENCE_THRESHOLD: float = 0.35  # mutable at runtime via PUT /api/admin/system-config
+
+    # Upload limits
+    MAX_UPLOAD_MB: int = 10
+
+    # CORS: comma-separated origins, "*" = allow all (credentials disabled in that case)
+    ALLOWED_ORIGINS: str = os.getenv("ALLOWED_ORIGINS", "*")
+
+    # Rate limiting: trust X-Forwarded-For (rightmost hop) when behind a reverse proxy such as Render
+    TRUST_PROXY_HEADERS: bool = os.getenv("TRUST_PROXY_HEADERS", "true").strip().lower() in ("1", "true", "yes")
     
     # File storage
     BASE_DIR: str = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     UPLOADS_DIR: str = os.path.join(BASE_DIR, "uploads")
     FOOD_UPLOADS_DIR: str = os.path.join(UPLOADS_DIR, "foods")
     RECOGNITION_UPLOADS_DIR: str = os.path.join(UPLOADS_DIR, "recognition")
+
+    @property
+    def allowed_origins_list(self) -> List[str]:
+        items = [o.strip() for o in (self.ALLOWED_ORIGINS or "*").split(",") if o.strip()]
+        return items or ["*"]
+
+    @property
+    def using_default_secret_key(self) -> bool:
+        return self.SECRET_KEY == DEFAULT_SECRET_KEY
 
 
 settings = Settings()

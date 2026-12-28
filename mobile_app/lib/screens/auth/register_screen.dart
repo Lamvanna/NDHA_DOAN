@@ -178,14 +178,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 Center(
                   child: GestureDetector(
                     onTap: () => Navigator.pop(context),
-                    child: const Text.rich(
+                    child: Text.rich(
                       TextSpan(
                         text: 'Đã có tài khoản? ',
-                        style: TextStyle(color: AppTheme.textMuted, fontSize: 13),
+                        style: TextStyle(color: mutedColor, fontSize: 13),
                         children: [
                           TextSpan(
                             text: 'Đăng nhập',
-                            style: TextStyle(color: AppTheme.primaryGreen, fontWeight: FontWeight.bold),
+                            style: TextStyle(
+                              color: isDark ? const Color(0xFF6EE7A0) : AppTheme.primaryGreen,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ],
                       ),

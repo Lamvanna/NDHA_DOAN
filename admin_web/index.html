@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="assets/img/logo.png">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <link rel="stylesheet" href="assets/css/admin.css?v=20261227">
+  <link rel="stylesheet" href="assets/css/admin.css?v=20261228">
 </head>
 <body>
 
@@ -111,6 +111,14 @@
         <i class="fas fa-comments"></i>
         <span>Phản Hồi &amp; Đánh Giá</span>
       </a>
+      <a class="nav-item" data-view="view-activity-logs">
+        <i class="fas fa-clock-rotate-left"></i>
+        <span>Nhật Ký Hoạt Động</span>
+      </a>
+      <a class="nav-item" data-view="view-notifications">
+        <i class="fas fa-bullhorn"></i>
+        <span>Gửi Thông Báo</span>
+      </a>
       <a class="nav-item" data-view="view-settings">
         <i class="fas fa-sliders"></i>
         <span>Thông Số Hệ Thống</span>
@@ -142,14 +150,20 @@
         <button class="mobile-menu-btn" onclick="toggleSidebar()" aria-label="Mở menu">
           <i class="fas fa-bars"></i>
         </button>
+        <button id="sidebar-collapse-btn" class="desktop-collapse-btn" onclick="toggleSidebarCollapse()" aria-label="Thu gọn thanh bên" title="Thu gọn / Mở rộng menu">
+          <i class="fas fa-angles-left"></i>
+        </button>
         <h2 id="current-view-title">Dashboard Thống Kê</h2>
       </div>
       <div class="topbar-right">
         <span id="api-status-badge" class="badge badge-success">
-          <i class="fas fa-wifi"></i> API Sẵn Sàng
+          <i class="fas fa-wifi"></i> <span class="api-status-text">API Sẵn Sàng</span>
         </span>
+        <button id="theme-toggle-btn" class="btn btn-outline btn-icon" onclick="toggleTheme()" aria-label="Chuyển giao diện Sáng/Tối" title="Chuyển giao diện Sáng / Tối">
+          <i class="fas fa-moon"></i>
+        </button>
         <button class="btn btn-outline btn-sm" onclick="refreshCurrentView()">
-          <i class="fas fa-sync-alt"></i> Làm mới
+          <i class="fas fa-sync-alt"></i> <span class="btn-label-hide-xs">Làm mới</span>
         </button>
       </div>
     </header>
@@ -158,19 +172,20 @@
 
       <!-- ================= VIEW: DASHBOARD ================= -->
       <section id="view-dashboard" class="admin-view active">
-        <div class="stat-grid">
+        <div id="dashboard-error-banner"></div>
+        <div id="dashboard-kpi-grid" class="stat-grid">
+          <div class="stat-card">
+            <div class="stat-icon orange"><i class="fas fa-users"></i></div>
+            <div class="stat-info">
+              <h4>Tổng người dùng</h4>
+              <div id="stat-total-users" class="stat-value">0</div>
+            </div>
+          </div>
           <div class="stat-card">
             <div class="stat-icon green"><i class="fas fa-bowl-rice"></i></div>
             <div class="stat-info">
               <h4>Tổng số món ăn</h4>
               <div id="stat-total-foods" class="stat-value">0</div>
-            </div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-icon orange"><i class="fas fa-users"></i></div>
-            <div class="stat-info">
-              <h4>Người dùng hệ thống</h4>
-              <div id="stat-total-users" class="stat-value">0</div>
             </div>
           </div>
           <div class="stat-card">
@@ -181,10 +196,38 @@
             </div>
           </div>
           <div class="stat-card">
-            <div class="stat-icon blue"><i class="fas fa-check-double"></i></div>
+            <div class="stat-icon blue"><i class="fas fa-eye"></i></div>
+            <div class="stat-info">
+              <h4>Tổng lượt xem món</h4>
+              <div id="stat-total-views" class="stat-value">0</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon green"><i class="fas fa-user-plus"></i></div>
+            <div class="stat-info">
+              <h4>Người dùng mới (7 ngày)</h4>
+              <div id="stat-new-users-7d" class="stat-value">0</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon blue"><i class="fas fa-circle-check"></i></div>
+            <div class="stat-info">
+              <h4>Nhận dạng thành công</h4>
+              <div id="stat-successful-recog" class="stat-value">0</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon orange"><i class="fas fa-check-double"></i></div>
             <div class="stat-info">
               <h4>Tỷ lệ thành công AI</h4>
               <div id="stat-success-rate" class="stat-value">0%</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon brown"><i class="fas fa-gauge-high"></i></div>
+            <div class="stat-info">
+              <h4>Độ trễ AI trung bình</h4>
+              <div id="stat-avg-inference" class="stat-value">0 ms</div>
             </div>
           </div>
         </div>
@@ -192,8 +235,11 @@
         <div class="chart-grid">
           <div class="card">
             <div class="card-header">
-              <h3><i class="fas fa-chart-line text-primary"></i> Tần Suất Nhận Dạng (7 Ngày Gần Nhất)</h3>
-              <span class="badge badge-secondary">Dữ liệu thực tế</span>
+              <h3><i class="fas fa-chart-line text-primary"></i> Xu Hướng Nhận Dạng AI</h3>
+              <div class="pill-tabs" id="recog-chart-mode-tabs">
+                <button class="pill-tab active" onclick="switchRecogChartMode('date', this)">7 ngày</button>
+                <button class="pill-tab" onclick="switchRecogChartMode('month', this)">6 tháng</button>
+              </div>
             </div>
             <div class="chart-box">
               <canvas id="chart-activity"></canvas>
@@ -209,26 +255,54 @@
           </div>
         </div>
 
-        <div class="card">
-          <div class="card-header">
-            <h3><i class="fas fa-fire text-danger"></i> Top Món Ăn Được Nhận Dạng Nhiều Nhất</h3>
-            <button class="btn btn-outline btn-sm" onclick="switchView('view-foods')">
-              Xem tất cả món <i class="fas fa-arrow-right"></i>
-            </button>
+        <div class="chart-grid-equal" style="margin-bottom: 24px;">
+          <div class="card">
+            <div class="card-header">
+              <h3><i class="fas fa-user-clock text-primary"></i> Người Dùng Mới (7 Ngày)</h3>
+            </div>
+            <div class="chart-box">
+              <canvas id="chart-users-by-date"></canvas>
+            </div>
           </div>
-          <div class="table-responsive">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Hạng</th>
-                  <th>Tên món ăn</th>
-                  <th>Nhãn AI</th>
-                  <th>Lượt nhận dạng</th>
-                  <th>Lượt xem</th>
-                </tr>
-              </thead>
-              <tbody id="top-foods-tbody"></tbody>
-            </table>
+          <div class="card">
+            <div class="card-header">
+              <h3><i class="fas fa-ranking-star" style="color: var(--accent);"></i> Top Món Nhận Dạng Nhiều</h3>
+            </div>
+            <div class="chart-box">
+              <canvas id="chart-top-foods"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="two-col-layout">
+          <div class="card">
+            <div class="card-header">
+              <h3><i class="fas fa-fire text-danger"></i> Bảng Xếp Hạng Món Ăn</h3>
+              <button class="btn btn-outline btn-sm" onclick="switchView('view-foods')">
+                Xem tất cả <i class="fas fa-arrow-right"></i>
+              </button>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Hạng</th>
+                    <th>Tên món ăn</th>
+                    <th>Nhãn AI</th>
+                    <th>Nhận dạng</th>
+                    <th>Lượt xem</th>
+                  </tr>
+                </thead>
+                <tbody id="top-foods-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3><i class="fas fa-bolt text-primary"></i> Hoạt Động Gần Đây</h3>
+            </div>
+            <div id="recent-activity-list" class="activity-feed"></div>
           </div>
         </div>
       </section>
@@ -381,13 +455,48 @@
 
       <!-- ================= VIEW: RECOGNITION LOGS ================= -->
       <section id="view-recognitions" class="admin-view">
+        <div id="recog-stats-grid" class="stat-grid">
+          <div class="stat-card">
+            <div class="stat-icon brown"><i class="fas fa-camera-retro"></i></div>
+            <div class="stat-info">
+              <h4>Tổng lượt nhận dạng</h4>
+              <div id="recog-stat-total" class="stat-value">0</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon green"><i class="fas fa-check-circle"></i></div>
+            <div class="stat-info">
+              <h4>Thành công</h4>
+              <div id="recog-stat-success" class="stat-value">0</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon orange"><i class="fas fa-triangle-exclamation"></i></div>
+            <div class="stat-info">
+              <h4>Tin cậy thấp / Lỗi</h4>
+              <div id="recog-stat-low" class="stat-value">0</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon blue"><i class="fas fa-gauge-high"></i></div>
+            <div class="stat-info">
+              <h4>Độ tin cậy &amp; Trễ TB</h4>
+              <div id="recog-stat-avg" class="stat-value">0%</div>
+            </div>
+          </div>
+        </div>
+
         <div class="card">
           <div class="card-header">
             <h3><i class="fas fa-camera-retro text-primary"></i> Nhật Ký Nhận Dạng AI (<span id="recognitions-count-label">0</span>)</h3>
-            <div class="pill-tabs" id="recog-status-tabs">
-              <button class="pill-tab active" onclick="setRecogStatusFilter('', this)">Tất cả</button>
-              <button class="pill-tab" onclick="setRecogStatusFilter('SUCCESS', this)">Thành công</button>
-              <button class="pill-tab" onclick="setRecogStatusFilter('LOW_CONFIDENCE', this)">Tin cậy thấp</button>
+            <div class="toolbar-row">
+              <input type="text" id="recog-search-input" class="form-input" placeholder="Tìm món, người dùng..." oninput="debouncedLoadRecognitions()">
+              <div class="pill-tabs" id="recog-status-tabs">
+                <button class="pill-tab active" onclick="setRecogStatusFilter('', this)">Tất cả</button>
+                <button class="pill-tab" onclick="setRecogStatusFilter('SUCCESS', this)">Thành công</button>
+                <button class="pill-tab" onclick="setRecogStatusFilter('LOW_CONFIDENCE', this)">Tin cậy thấp</button>
+                <button class="pill-tab" onclick="setRecogStatusFilter('INVALID', this)">Không hợp lệ</button>
+              </div>
             </div>
           </div>
           <div class="table-responsive">
@@ -397,7 +506,7 @@
                   <th>Mã</th>
                   <th>Ảnh quét</th>
                   <th>Người dùng</th>
-                  <th>Món dự đoán</th>
+                  <th>Món dự đoán &amp; Top-3</th>
                   <th>Độ tin cậy</th>
                   <th>Độ trễ</th>
                   <th>Trạng thái</th>
@@ -498,7 +607,17 @@
           <div class="card-header">
             <h3><i class="fas fa-users text-primary"></i> Quản Lý Tài Khoản Người Dùng (<span id="users-count-label">0</span>)</h3>
             <div class="toolbar-row">
-              <input type="text" id="user-search-input" class="form-input" placeholder="Tìm họ tên hoặc email..." oninput="filterUsersTable()">
+              <input type="text" id="user-search-input" class="form-input" placeholder="Tìm họ tên, email, SĐT..." oninput="debouncedLoadUsers()">
+              <select id="user-role-filter" class="form-select" onchange="loadUsersTable()">
+                <option value="">Tất cả vai trò</option>
+                <option value="admin">Quản trị viên (Admin)</option>
+                <option value="user">Người dùng (User)</option>
+              </select>
+              <select id="user-status-filter" class="form-select" onchange="loadUsersTable()">
+                <option value="">Tất cả trạng thái</option>
+                <option value="active">Đang hoạt động</option>
+                <option value="locked">Đã khóa</option>
+              </select>
             </div>
           </div>
           <div class="table-responsive">
@@ -507,8 +626,9 @@
                 <tr>
                   <th>ID</th>
                   <th>Họ và tên</th>
-                  <th>Email</th>
+                  <th>Email / SĐT</th>
                   <th>Vai trò</th>
+                  <th>Hoạt động</th>
                   <th>Trạng thái</th>
                   <th>Ngày tạo</th>
                   <th>Thao tác</th>
@@ -546,22 +666,123 @@
         </div>
       </section>
 
+      <!-- ================= VIEW: ACTIVITY LOGS ================= -->
+      <section id="view-activity-logs" class="admin-view">
+        <div class="card">
+          <div class="card-header">
+            <h3><i class="fas fa-clock-rotate-left text-primary"></i> Nhật Ký Hoạt Động Quản Trị (<span id="activity-logs-count-label">0</span>)</h3>
+            <div class="toolbar-row">
+              <select id="activity-action-filter" class="form-select" onchange="loadActivityLogsTable()">
+                <option value="">Tất cả hành động</option>
+                <option value="CREATE">CREATE (Tạo mới)</option>
+                <option value="UPDATE">UPDATE (Cập nhật)</option>
+                <option value="DELETE">DELETE (Xóa)</option>
+                <option value="TOGGLE">TOGGLE (Khóa/Mở)</option>
+                <option value="ACTIVATE">ACTIVATE (Kích hoạt AI)</option>
+                <option value="BROADCAST">BROADCAST (Gửi thông báo)</option>
+                <option value="CONFIG">CONFIG (Cấu hình)</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Quản trị viên</th>
+                  <th>Hành động</th>
+                  <th>Đối tượng</th>
+                  <th>Mô tả chi tiết</th>
+                  <th>Thời gian</th>
+                </tr>
+              </thead>
+              <tbody id="activity-logs-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= VIEW: BROADCAST NOTIFICATIONS ================= -->
+      <section id="view-notifications" class="admin-view">
+        <div class="two-col-layout">
+          <div class="card">
+            <div class="card-header">
+              <h3><i class="fas fa-bullhorn text-primary"></i> Gửi Thông Báo Hàng Loạt</h3>
+            </div>
+            <form id="broadcast-form" onsubmit="confirmBroadcastNotification(event)">
+              <div class="form-group">
+                <label for="notif-type">Loại thông báo *</label>
+                <select id="notif-type" class="form-select" required>
+                  <option value="INFO">INFO — Thông tin chung</option>
+                  <option value="SYSTEM">SYSTEM — Bảo trì / Hệ thống</option>
+                  <option value="PROMO">PROMO — Giới thiệu đặc sản / Sự kiện</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="notif-title">Tiêu đề thông báo *</label>
+                <input type="text" id="notif-title" class="form-input" required maxlength="120" placeholder="VD: Cập nhật 25 món đặc sản ĐBSCL mới">
+              </div>
+              <div class="form-group">
+                <label for="notif-message">Nội dung thông báo *</label>
+                <textarea id="notif-message" class="form-textarea" rows="5" required maxlength="1000" placeholder="Nhập nội dung gửi đến toàn bộ người dùng đang hoạt động..."></textarea>
+              </div>
+              <button type="submit" id="notif-submit-btn" class="btn btn-primary">
+                <i class="fas fa-paper-plane"></i> Gửi Thông Báo Đến Tất Cả Người Dùng
+              </button>
+            </form>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3><i class="fas fa-circle-info text-primary"></i> Hướng Dẫn Gửi Thông Báo</h3>
+            </div>
+            <div class="info-box">
+              <div class="info-list-row"><span>Đối tượng nhận</span><strong>Tất cả tài khoản đang hoạt động</strong></div>
+              <div class="info-list-row"><span>Phân loại INFO</span><strong>Thông tin cập nhật nội dung ẩm thực</strong></div>
+              <div class="info-list-row"><span>Phân loại SYSTEM</span><strong>Thông báo nâng cấp mô hình AI / bảo trì</strong></div>
+              <div class="info-list-row"><span>Phân loại PROMO</span><strong>Sự kiện lễ hội ẩm thực ĐBSCL</strong></div>
+              <div class="info-list-row"><span>Lưu vết</span><strong>Ghi nhận tự động vào Nhật ký hoạt động</strong></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- ================= VIEW: SETTINGS ================= -->
       <section id="view-settings" class="admin-view">
         <div class="two-col-layout">
           <div class="card">
             <div class="card-header">
-              <h3><i class="fas fa-sliders text-primary"></i> Tham Số AI &amp; Máy Chủ</h3>
+              <h3><i class="fas fa-sliders text-primary"></i> Thông Số Hệ Thống &amp; AI Runtime</h3>
             </div>
-            <div class="info-list-row"><span>Trạng thái Health Check</span><strong id="set-health-status">Đang kiểm tra...</strong></div>
-            <div class="info-list-row"><span>Trạng thái Model AI</span><strong id="set-model-loaded">-</strong></div>
-            <div class="info-list-row"><span>Ngưỡng tin cậy (Threshold)</span><strong>0.35 (35%)</strong></div>
-            <div class="info-list-row"><span>Số kết quả trả về (Top-K)</span><strong>Top 3 dự đoán</strong></div>
-            <div class="info-list-row"><span>Thời hạn phiên JWT</span><strong>7 ngày (HS256)</strong></div>
+            <div id="system-info-list">
+              <div class="info-list-row"><span>Trạng thái Health Check</span><strong id="set-health-status">Đang kiểm tra...</strong></div>
+              <div class="info-list-row"><span>Tên dự án / Phiên bản</span><strong id="set-project-version">-</strong></div>
+              <div class="info-list-row"><span>Mô hình AI &amp; Trọng số</span><strong id="set-model-loaded">-</strong></div>
+              <div class="info-list-row"><span>Số lớp nhận dạng</span><strong id="set-classes-count">-</strong></div>
+              <div class="info-list-row"><span>Cơ sở dữ liệu</span><strong id="set-db-engine">-</strong></div>
+              <div class="info-list-row"><span>Thời gian hoạt động (Uptime)</span><strong id="set-uptime">-</strong></div>
+              <div class="info-list-row"><span>Python &amp; Giới hạn tải ảnh</span><strong id="set-runtime-env">-</strong></div>
+            </div>
           </div>
           <div class="card">
             <div class="card-header">
-              <h3><i class="fas fa-bell text-primary"></i> Tùy Chọn Hiển Thị Trang Quản Trị</h3>
+              <h3><i class="fas fa-brain text-primary"></i> Cấu Hình Ngưỡng Nhận Dạng AI</h3>
+            </div>
+            <form onsubmit="handleSaveSystemConfig(event)" style="margin-bottom: 24px;">
+              <div class="form-group">
+                <label for="setting-confidence-threshold">Ngưỡng tin cậy tối thiểu (0.05 – 0.95)</label>
+                <div class="threshold-input-row">
+                  <input type="range" id="setting-confidence-range" min="0.05" max="0.95" step="0.01" value="0.35" oninput="syncThresholdInput('range')">
+                  <input type="number" id="setting-confidence-threshold" class="form-input" min="0.05" max="0.95" step="0.01" value="0.35" required oninput="syncThresholdInput('number')">
+                </div>
+                <small class="text-muted">Dự đoán có độ tin cậy thấp hơn ngưỡng này sẽ được gắn nhãn Tin cậy thấp.</small>
+              </div>
+              <button type="submit" id="save-config-btn" class="btn btn-primary">
+                <i class="fas fa-save"></i> Cập Nhật Cấu Hình AI
+              </button>
+            </form>
+
+            <div class="card-header" style="padding-top: 14px; border-top: 1px solid var(--border-light);">
+              <h3><i class="fas fa-display text-primary"></i> Tùy Chọn Hiển Thị Trang Quản Trị</h3>
             </div>
             <div class="form-group">
               <label for="setting-page-limit">Số dòng hiển thị mặc định khi tải món ăn</label>
@@ -570,7 +791,7 @@
                 <option value="100" selected>100 món / lượt tải</option>
               </select>
             </div>
-            <button class="btn btn-primary" onclick="saveAdminUiSettings()">
+            <button class="btn btn-outline" onclick="saveAdminUiSettings()">
               <i class="fas fa-check"></i> Lưu Tùy Chọn Giao Diện
             </button>
           </div>
@@ -920,6 +1141,57 @@
     </div>
   </div>
 
+  <!-- ================= USER DETAIL DRAWER ================= -->
+  <div id="user-drawer-backdrop" class="drawer-backdrop" onclick="closeUserDrawer()"></div>
+  <aside id="user-detail-drawer" class="side-drawer" aria-hidden="true">
+    <div class="drawer-header">
+      <h3 id="user-drawer-title">Chi Tiết Người Dùng</h3>
+      <button class="close-btn" onclick="closeUserDrawer()" aria-label="Đóng">&times;</button>
+    </div>
+    <div id="user-drawer-body" class="drawer-body"></div>
+  </aside>
+
+  <!-- ================= EDIT USER MODAL ================= -->
+  <div id="modal-user-edit" class="modal-overlay" onclick="if (event.target === this) closeModal('modal-user-edit')">
+    <div class="modal-content" style="max-width: 500px;">
+      <div class="modal-header">
+        <h3 id="user-edit-modal-title">Chỉnh Sửa Người Dùng</h3>
+        <button class="close-btn" onclick="closeModal('modal-user-edit')">&times;</button>
+      </div>
+      <form onsubmit="handleSaveUserEdit(event)">
+        <input type="hidden" id="edit-user-id" value="">
+        <div class="form-group">
+          <label for="edit-user-name">Họ và tên *</label>
+          <input type="text" id="edit-user-name" class="form-input" required>
+        </div>
+        <div class="form-group">
+          <label for="edit-user-phone">Số điện thoại</label>
+          <input type="text" id="edit-user-phone" class="form-input" placeholder="Nhập số điện thoại...">
+        </div>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="edit-user-role">Vai trò *</label>
+            <select id="edit-user-role" class="form-select" required>
+              <option value="user">Người dùng (user)</option>
+              <option value="admin">Quản trị viên (admin)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="edit-user-active">Trạng thái tài khoản *</label>
+            <select id="edit-user-active" class="form-select" required>
+              <option value="true">Đang hoạt động</option>
+              <option value="false">Đã khóa</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-user-edit')">Hủy</button>
+          <button type="submit" id="user-edit-submit-btn" class="btn btn-primary">Lưu Thay Đổi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- ================= CONFIRM ACTION MODAL ================= -->
   <div id="modal-confirm" class="modal-overlay" onclick="if (event.target === this) closeModal('modal-confirm')">
     <div class="modal-content" style="max-width: 420px;">
@@ -937,6 +1209,6 @@
 
   <div id="toast-container"></div>
 
-  <script src="assets/js/admin.js?v=20261227"></script>
+  <script src="assets/js/admin.js?v=20261228"></script>
 </body>
 </html>

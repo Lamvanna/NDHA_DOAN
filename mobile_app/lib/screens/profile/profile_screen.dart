@@ -27,6 +27,7 @@ class ProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final authProvider = context.watch<AuthProvider>();
     final favProvider = context.watch<FavoriteProvider>();
+    final foodProvider = context.watch<FoodProvider>();
     final recogProvider = context.watch<RecognitionProvider>();
     final themeProvider = context.watch<ThemeProvider>();
     final notifProvider = context.watch<NotificationProvider>();
@@ -41,6 +42,13 @@ class ProfileScreen extends StatelessWidget {
 
     final recogCount = recogProvider.history.length;
     final favCount = favProvider.favorites.length;
+    final totalFoodsCount = foodProvider.allFoods.length;
+    final joinedLabel = user?.createdAt != null
+        ? 'Tháng ${user!.createdAt!.month}/${user.createdAt!.year}'
+        : (user != null ? 'Thành viên' : 'Khách');
+    final subInfoText = (user?.phone != null && user!.phone!.isNotEmpty)
+        ? user.phone!
+        : 'Đồng bằng sông Cửu Long';
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -88,9 +96,12 @@ class ProfileScreen extends StatelessWidget {
                     context: context,
                     userName: user?.fullName.isNotEmpty == true ? user!.fullName : 'Khách Trải Nghiệm',
                     email: user?.email.isNotEmpty == true ? user!.email : 'Đăng nhập để đồng bộ dữ liệu',
+                    subInfoText: subInfoText,
+                    joinedLabel: joinedLabel,
                     isLoggedIn: user != null,
                     recogCount: recogCount,
                     favCount: favCount,
+                    totalFoodsCount: totalFoodsCount,
                     isDark: isDark,
                     cardBg: cardBg,
                     borderColor: borderColor,
@@ -231,9 +242,12 @@ class ProfileScreen extends StatelessWidget {
     required BuildContext context,
     required String userName,
     required String email,
+    required String subInfoText,
+    required String joinedLabel,
     required bool isLoggedIn,
     required int recogCount,
     required int favCount,
+    required int totalFoodsCount,
     required bool isDark,
     required Color cardBg,
     required Color borderColor,
@@ -392,7 +406,7 @@ class ProfileScreen extends StatelessWidget {
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
-                              'Cần Thơ, Việt Nam',
+                              subInfoText,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(fontSize: 12, color: mutedText),
@@ -419,10 +433,10 @@ class ProfileScreen extends StatelessWidget {
               child: Row(
                 children: [
                   _buildMiniStat(
-                    icon: Icons.star_rounded,
+                    icon: Icons.restaurant_menu_rounded,
                     iconColor: const Color(0xFFF59E0B),
-                    value: '4.8',
-                    label: 'Đánh giá',
+                    value: '$totalFoodsCount',
+                    label: 'Đặc sản',
                     primaryText: primaryText,
                     mutedText: mutedText,
                   ),
@@ -448,8 +462,8 @@ class ProfileScreen extends StatelessWidget {
                   _buildMiniStat(
                     icon: Icons.calendar_month_rounded,
                     iconColor: const Color(0xFF28613F),
-                    value: 'Tham gia từ',
-                    label: 'Tháng 1/2025',
+                    value: isLoggedIn ? 'Tham gia từ' : 'Trạng thái',
+                    label: joinedLabel,
                     primaryText: primaryText,
                     mutedText: mutedText,
                     isCompactValue: true,
@@ -490,15 +504,18 @@ class ProfileScreen extends StatelessWidget {
           children: [
             Icon(icon, color: iconColor, size: 19),
             const SizedBox(height: 4),
-            Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: isCompactValue ? 10.5 : 13,
-                fontWeight: isCompactValue ? FontWeight.w600 : FontWeight.w800,
-                color: primaryText,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: isCompactValue ? 10.5 : 13,
+                  fontWeight: isCompactValue ? FontWeight.w600 : FontWeight.w800,
+                  color: primaryText,
+                ),
               ),
             ),
             const SizedBox(height: 1),

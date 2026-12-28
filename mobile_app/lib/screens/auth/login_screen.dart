@@ -72,9 +72,18 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final authProvider = context.watch<AuthProvider>();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = isDark ? const Color(0xFF14241B) : const Color(0xFFFFFCF5);
+    final cardBg = isDark ? const Color(0xFF1E3326) : Colors.white;
+    final borderColor = isDark ? const Color(0xFF2E4B39) : const Color(0xFFE2E6DF);
+    final titleColor = isDark ? const Color(0xFF6EE7A0) : const Color(0xFF1E5033);
+    final brandGreen = isDark ? const Color(0xFF6EE7A0) : const Color(0xFF28613F);
+    final primaryText = isDark ? Colors.white : const Color(0xFF19452D);
+    final mutedText = isDark ? const Color(0xFFA5B2A8) : const Color(0xFF555D56);
+    final hintColor = isDark ? const Color(0xFF7D9082) : const Color(0xFFA5B2A8);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFFFCF5),
+      backgroundColor: bgColor,
       body: SafeArea(
         bottom: false,
         child: SingleChildScrollView(
@@ -97,39 +106,48 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(height: 16),
 
               // Tên thương hiệu: Mekong (xanh lá) + Food AI (cam ấm)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: const [
-                  Text(
-                    'Mekong ',
-                    style: TextStyle(
-                      fontSize: 25,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF28613F),
-                      letterSpacing: -0.5,
-                    ),
+              Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        'Mekong ',
+                        style: TextStyle(
+                          fontSize: 25,
+                          fontWeight: FontWeight.w800,
+                          color: brandGreen,
+                          letterSpacing: -0.5,
+                        ),
+                      ),
+                      const Text(
+                        'Food AI',
+                        style: TextStyle(
+                          fontSize: 25,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFFF39A35),
+                          letterSpacing: -0.5,
+                        ),
+                      ),
+                    ],
                   ),
-                  Text(
-                    'Food AI',
-                    style: TextStyle(
-                      fontSize: 25,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFFF39A35),
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                ],
+                ),
               ),
               const SizedBox(height: 6),
 
               // Slogan
-              const Center(
-                child: Text(
-                  'Khám phá ẩm thực Đồng bằng sông Cửu Long',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: Color(0xFF555D56),
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Text(
+                    'Khám phá ẩm thực Đồng bằng sông Cửu Long',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: mutedText,
+                    ),
                   ),
                 ),
               ),
@@ -146,24 +164,24 @@ class _LoginScreenState extends State<LoginScreen> {
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       // Tiêu đề "Đăng nhập"
-                      const Text(
+                      Text(
                         'Đăng nhập',
                         style: TextStyle(
                           fontSize: 26,
                           fontWeight: FontWeight.w800,
-                          color: Color(0xFF1E5033),
+                          color: titleColor,
                           letterSpacing: -0.5,
                         ),
                       ),
                       const SizedBox(height: 6),
 
                       // Phụ đề
-                      const Text(
+                      Text(
                         'Chào mừng bạn trở lại với Mekong Food AI!',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 13.5,
-                          color: Color(0xFF555D56),
+                          color: mutedText,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -173,21 +191,21 @@ class _LoginScreenState extends State<LoginScreen> {
                       TextFormField(
                         controller: _emailController,
                         keyboardType: TextInputType.emailAddress,
-                        style: const TextStyle(fontSize: 14.5, color: Color(0xFF19452D)),
+                        style: TextStyle(fontSize: 14.5, color: primaryText),
                         decoration: InputDecoration(
                           hintText: 'Email',
-                          hintStyle: const TextStyle(color: Color(0xFFA5B2A8), fontSize: 14),
-                          prefixIcon: const Icon(Icons.mail_outline_rounded, color: Color(0xFF28613F), size: 22),
+                          hintStyle: TextStyle(color: hintColor, fontSize: 14),
+                          prefixIcon: Icon(Icons.mail_outline_rounded, color: brandGreen, size: 22),
                           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
                           filled: true,
-                          fillColor: Colors.white,
+                          fillColor: cardBg,
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(16),
-                            borderSide: const BorderSide(color: Color(0xFFE2E6DF), width: 1.2),
+                            borderSide: BorderSide(color: borderColor, width: 1.2),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(16),
-                            borderSide: const BorderSide(color: Color(0xFF28613F), width: 1.5),
+                            borderSide: BorderSide(color: brandGreen, width: 1.5),
                           ),
                           errorBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(16),
@@ -206,29 +224,29 @@ class _LoginScreenState extends State<LoginScreen> {
                       TextFormField(
                         controller: _passwordController,
                         obscureText: _obscurePassword,
-                        style: const TextStyle(fontSize: 14.5, color: Color(0xFF19452D)),
+                        style: TextStyle(fontSize: 14.5, color: primaryText),
                         decoration: InputDecoration(
                           hintText: 'Mật khẩu',
-                          hintStyle: const TextStyle(color: Color(0xFFA5B2A8), fontSize: 14),
-                          prefixIcon: const Icon(Icons.lock_outline_rounded, color: Color(0xFF28613F), size: 22),
+                          hintStyle: TextStyle(color: hintColor, fontSize: 14),
+                          prefixIcon: Icon(Icons.lock_outline_rounded, color: brandGreen, size: 22),
                           suffixIcon: IconButton(
                             icon: Icon(
                               _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                              color: const Color(0xFF6B7280),
+                              color: mutedText,
                               size: 20,
                             ),
                             onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                           ),
                           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
                           filled: true,
-                          fillColor: Colors.white,
+                          fillColor: cardBg,
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(16),
-                            borderSide: const BorderSide(color: Color(0xFFE2E6DF), width: 1.2),
+                            borderSide: BorderSide(color: borderColor, width: 1.2),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(16),
-                            borderSide: const BorderSide(color: Color(0xFF28613F), width: 1.5),
+                            borderSide: BorderSide(color: brandGreen, width: 1.5),
                           ),
                           errorBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(16),
@@ -247,30 +265,37 @@ class _LoginScreenState extends State<LoginScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Row(
-                            children: [
-                              SizedBox(
-                                width: 24,
-                                height: 24,
-                                child: Checkbox(
-                                  value: _rememberMe,
-                                  activeColor: const Color(0xFF28613F),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                                  side: const BorderSide(color: Color(0xFF28613F), width: 1.5),
-                                  onChanged: (val) => setState(() => _rememberMe = val ?? true),
+                          Flexible(
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: Checkbox(
+                                    value: _rememberMe,
+                                    activeColor: const Color(0xFF28613F),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                                    side: BorderSide(color: brandGreen, width: 1.5),
+                                    onChanged: (val) => setState(() => _rememberMe = val ?? true),
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 8),
-                              const Text(
-                                'Ghi nhớ đăng nhập',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w500,
-                                  color: Color(0xFF333333),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    'Ghi nhớ đăng nhập',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w500,
+                                      color: isDark ? Colors.white70 : const Color(0xFF333333),
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
+                          const SizedBox(width: 8),
                           TextButton(
                             style: TextButton.styleFrom(
                               padding: EdgeInsets.zero,
@@ -330,20 +355,20 @@ class _LoginScreenState extends State<LoginScreen> {
 
                       // Dải phân cách "Hoặc đăng nhập với"
                       Row(
-                        children: const [
-                          Expanded(child: Divider(color: Color(0xFFE2E6DF), thickness: 1)),
+                        children: [
+                          Expanded(child: Divider(color: borderColor, thickness: 1)),
                           Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 14),
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
                             child: Text(
                               'Hoặc đăng nhập với',
                               style: TextStyle(
-                                color: Color(0xFF777777),
+                                color: mutedText,
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
                           ),
-                          Expanded(child: Divider(color: Color(0xFFE2E6DF), thickness: 1)),
+                          Expanded(child: Divider(color: borderColor, thickness: 1)),
                         ],
                       ),
                       const SizedBox(height: 18),
@@ -359,12 +384,12 @@ class _LoginScreenState extends State<LoginScreen> {
                               child: Container(
                                 height: 48,
                                 decoration: BoxDecoration(
-                                  color: Colors.white,
+                                  color: cardBg,
                                   borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(color: const Color(0xFFE2E6DF), width: 1.2),
+                                  border: Border.all(color: borderColor, width: 1.2),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: Colors.black.withOpacity(0.015),
+                                      color: Colors.black.withValues(alpha: 0.015),
                                       blurRadius: 4,
                                       offset: const Offset(0, 1),
                                     ),
@@ -381,12 +406,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                       errorBuilder: (_, __, ___) => const Icon(Icons.g_mobiledata, size: 26, color: Colors.red),
                                     ),
                                     const SizedBox(width: 8),
-                                    const Text(
+                                    Text(
                                       'Google',
                                       style: TextStyle(
                                         fontWeight: FontWeight.w600,
                                         fontSize: 14,
-                                        color: Color(0xFF2D3748),
+                                        color: primaryText,
                                       ),
                                     ),
                                   ],
@@ -404,12 +429,12 @@ class _LoginScreenState extends State<LoginScreen> {
                               child: Container(
                                 height: 48,
                                 decoration: BoxDecoration(
-                                  color: Colors.white,
+                                  color: cardBg,
                                   borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(color: const Color(0xFFE2E6DF), width: 1.2),
+                                  border: Border.all(color: borderColor, width: 1.2),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: Colors.black.withOpacity(0.015),
+                                      color: Colors.black.withValues(alpha: 0.015),
                                       blurRadius: 4,
                                       offset: const Offset(0, 1),
                                     ),
@@ -426,12 +451,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                       errorBuilder: (_, __, ___) => const Icon(Icons.facebook, size: 24, color: Color(0xFF1877F2)),
                                     ),
                                     const SizedBox(width: 8),
-                                    const Text(
+                                    Text(
                                       'Facebook',
                                       style: TextStyle(
                                         fontWeight: FontWeight.w600,
                                         fontSize: 14,
-                                        color: Color(0xFF2D3748),
+                                        color: primaryText,
                                       ),
                                     ),
                                   ],
@@ -444,13 +469,13 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(height: 22),
 
                       // Đăng ký ngay
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                      Wrap(
+                        alignment: WrapAlignment.center,
                         children: [
-                          const Text(
+                          Text(
                             'Bạn chưa có tài khoản? ',
                             style: TextStyle(
-                              color: Color(0xFF555D56),
+                              color: mutedText,
                               fontSize: 13.5,
                             ),
                           ),

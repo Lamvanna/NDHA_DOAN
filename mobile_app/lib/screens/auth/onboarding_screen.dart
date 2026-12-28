@@ -37,8 +37,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = isDark ? const Color(0xFF14241B) : AppTheme.creamWhite;
+    final titleColor = isDark ? Colors.white : AppTheme.primaryDark;
+    final mutedColor = isDark ? const Color(0xFFA5B2A8) : AppTheme.textMuted;
+    final skipColor = isDark ? const Color(0xFF6EE7A0) : AppTheme.primaryGreen;
+
     return Scaffold(
-      backgroundColor: AppTheme.creamWhite,
+      backgroundColor: bgColor,
       appBar: AppBar(
         actions: [
           TextButton(
@@ -48,7 +54,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 MaterialPageRoute(builder: (_) => const MainNavigationScreen()),
               );
             },
-            child: const Text('Bỏ qua', style: TextStyle(color: AppTheme.primaryGreen, fontWeight: FontWeight.bold)),
+            child: Text('Bỏ qua', style: TextStyle(color: skipColor, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -71,7 +77,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           width: 140,
                           height: 140,
                           decoration: BoxDecoration(
-                            color: (slide['color'] as Color).withOpacity(0.12),
+                            color: (slide['color'] as Color).withValues(alpha: isDark ? 0.22 : 0.12),
                             shape: BoxShape.circle,
                           ),
                           child: Icon(slide['icon'] as IconData, size: 70, color: slide['color'] as Color),
@@ -80,19 +86,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         Text(
                           slide['title'] as String,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.bold,
-                            color: AppTheme.primaryDark,
+                            color: titleColor,
                           ),
                         ),
                         const SizedBox(height: 16),
                         Text(
                           slide['desc'] as String,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
-                            color: AppTheme.textMuted,
+                            color: mutedColor,
                             height: 1.5,
                           ),
                         ),
@@ -116,7 +122,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         width: _currentPage == index ? 24 : 8,
                         height: 8,
                         decoration: BoxDecoration(
-                          color: _currentPage == index ? AppTheme.primaryGreen : Colors.grey.shade300,
+                          color: _currentPage == index
+                              ? skipColor
+                              : (isDark ? const Color(0xFF2A4535) : Colors.grey.shade300),
                           borderRadius: BorderRadius.circular(4),
                         ),
                       ),

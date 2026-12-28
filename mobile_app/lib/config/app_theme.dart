@@ -48,10 +48,21 @@ class AppTheme {
     end: Alignment.bottomRight,
   );
 
+  static const PageTransitionsTheme _pageTransitionsTheme = PageTransitionsTheme(
+    builders: {
+      TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
+      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.windows: FadeUpwardsPageTransitionsBuilder(),
+      TargetPlatform.linux: FadeUpwardsPageTransitionsBuilder(),
+      TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+    },
+  );
+
   // Light Theme
   static ThemeData get lightTheme {
     return ThemeData(
       useMaterial3: true,
+      pageTransitionsTheme: _pageTransitionsTheme,
       scaffoldBackgroundColor: creamWhite,
       colorScheme: ColorScheme.fromSeed(
         seedColor: primaryGreen,
@@ -142,42 +153,94 @@ class AppTheme {
 
   // Dark Theme
   static ThemeData get darkTheme {
+    const darkSurface = Color(0xFF1E3326);
+    const darkBg = Color(0xFF14241B);
+    const darkBorder = Color(0xFF2A4535);
+    const darkPrimary = Color(0xFF5DB07E);
+    const darkMuted = Color(0xFFA5B2A8);
+
     return ThemeData(
       useMaterial3: true,
-      scaffoldBackgroundColor: const Color(0xFF14241B), // Xanh đen đậm tự nhiên
+      pageTransitionsTheme: _pageTransitionsTheme,
+      scaffoldBackgroundColor: darkBg,
       colorScheme: ColorScheme.fromSeed(
         seedColor: primaryGreen,
-        primary: const Color(0xFF5DB07E),
-        onPrimary: const Color(0xFF14241B),
+        primary: darkPrimary,
+        onPrimary: darkBg,
         secondary: const Color(0xFFD4A373),
         tertiary: accentOrange,
-        background: const Color(0xFF14241B),
-        surface: const Color(0xFF1E3326),
+        surface: darkSurface,
         onSurface: Colors.white,
-        onBackground: Colors.white,
         brightness: Brightness.dark,
       ),
       textTheme: const TextTheme(
         bodyLarge: TextStyle(color: Colors.white),
         bodyMedium: TextStyle(color: Colors.white),
-        bodySmall: TextStyle(color: Color(0xFFA5B2A8)),
+        bodySmall: TextStyle(color: darkMuted),
         titleMedium: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         titleLarge: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         titleSmall: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
       ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFF1E3326),
+        backgroundColor: darkSurface,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
+        iconTheme: IconThemeData(color: Colors.white),
         titleTextStyle: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
       ),
       cardTheme: CardThemeData(
-        color: const Color(0xFF1E3326),
+        color: darkSurface,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: Color(0xFF2A4535), width: 1),
+          side: const BorderSide(color: darkBorder, width: 1),
         ),
+        margin: EdgeInsets.zero,
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: primaryGreen,
+          foregroundColor: Colors.white,
+          elevation: 2,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: darkPrimary,
+          side: const BorderSide(color: darkPrimary, width: 1.5),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: darkSurface,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: darkBorder),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: darkBorder),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: darkPrimary, width: 2),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: errorRed, width: 1.5),
+        ),
+        hintStyle: const TextStyle(color: darkMuted, fontSize: 14),
+        labelStyle: const TextStyle(color: darkMuted),
+        prefixIconColor: darkMuted,
+        suffixIconColor: darkMuted,
       ),
     );
   }

@@ -973,7 +973,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
 
     final double rating = (food.id % 5 == 0) ? 4.9 : (food.id % 3 == 0) ? 4.7 : 4.8;
-    final String views = food.viewCount > 0 ? '${food.viewCount} lượt' : '120 lượt';
+    final String views = '${food.viewCount} lượt xem';
 
     return GestureDetector(
       onTap: () {

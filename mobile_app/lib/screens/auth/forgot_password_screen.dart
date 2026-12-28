@@ -36,26 +36,31 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = isDark ? const Color(0xFF14241B) : AppTheme.creamWhite;
+    final titleColor = isDark ? Colors.white : AppTheme.primaryDark;
+    final mutedColor = isDark ? const Color(0xFFA5B2A8) : AppTheme.textMuted;
+
     return Scaffold(
-      backgroundColor: AppTheme.creamWhite,
+      backgroundColor: bgColor,
       appBar: AppBar(title: const Text('Quên Mật Khẩu')),
       body: SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Khôi phục mật khẩu 🔐',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppTheme.primaryDark),
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: titleColor),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Nhập địa chỉ email liên kết với tài khoản của bạn để nhận mã xác thực OTP đặt lại mật khẩu.',
-                style: TextStyle(fontSize: 13, color: AppTheme.textMuted, height: 1.4),
+                style: TextStyle(fontSize: 13, color: mutedColor, height: 1.4),
               ),
               const SizedBox(height: 32),
-              const Text('Email khôi phục', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+              Text('Email khôi phục', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: titleColor)),
               const SizedBox(height: 6),
               TextField(
                 controller: _emailController,

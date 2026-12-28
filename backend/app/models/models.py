@@ -1,7 +1,8 @@
 """
 MEKONG FOOD AI - SQLAlchemy Database Models
 Includes 14 relational tables: Role, User, Category, Province, Food, FoodImage,
-Ingredient, FoodIngredient, RecognitionHistory, RecognitionResult, Favorite, Notification, Feedback, AIModel.
+Ingredient, FoodIngredient, RecognitionHistory, RecognitionResult, Favorite, Notification, Feedback, AIModel,
+plus ActivityLog (admin audit trail).
 """
 
 from datetime import datetime
@@ -229,3 +230,18 @@ class AIModel(Base):
     size_mb = Column(Float, nullable=True)
     trained_epochs = Column(Integer, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class ActivityLog(Base):
+    """Nhật ký thao tác của quản trị viên (bảng mới, tạo qua create_all)."""
+    __tablename__ = "activity_logs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    admin_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    action = Column(String(30), nullable=False, index=True)  # CREATE/UPDATE/DELETE/TOGGLE/ACTIVATE/BROADCAST/CONFIG
+    entity = Column(String(50), nullable=False)
+    entity_id = Column(Integer, nullable=True)
+    description = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+    admin = relationship("User")

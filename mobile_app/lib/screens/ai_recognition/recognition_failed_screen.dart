@@ -11,13 +11,15 @@ class RecognitionFailedScreen extends StatelessWidget {
   final String imagePath;
   final String reason;
   final List<TopPredictionModel> topPredictions;
+  final bool isError;
 
   const RecognitionFailedScreen({
-    Key? key,
+    super.key,
     required this.imagePath,
     required this.reason,
     this.topPredictions = const [],
-  }) : super(key: key);
+    this.isError = false,
+  });
 
   Widget _buildPreviewPhoto() {
     final trimmedPath = imagePath.trim();
@@ -76,26 +78,50 @@ class RecognitionFailedScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF33291A) : Colors.amber.shade50,
+                color: isError
+                    ? (isDark ? const Color(0xFF3A1F1F) : Colors.red.shade50)
+                    : (isDark ? const Color(0xFF33291A) : Colors.amber.shade50),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: isDark ? Colors.amber.shade700 : Colors.amber.shade300),
+                border: Border.all(
+                  color: isError
+                      ? (isDark ? Colors.red.shade700 : Colors.red.shade300)
+                      : (isDark ? Colors.amber.shade700 : Colors.amber.shade300),
+                ),
               ),
               child: Row(
                 children: [
-                  Icon(Icons.warning_amber_rounded, color: isDark ? Colors.amber.shade300 : Colors.amber.shade800, size: 30),
+                  Icon(
+                    isError ? Icons.error_outline_rounded : Icons.warning_amber_rounded,
+                    color: isError
+                        ? (isDark ? Colors.red.shade300 : Colors.red.shade700)
+                        : (isDark ? Colors.amber.shade300 : Colors.amber.shade800),
+                    size: 30,
+                  ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Độ tin cậy nhận diện thấp',
-                          style: TextStyle(fontWeight: FontWeight.bold, color: isDark ? Colors.amber.shade200 : Colors.amber.shade900, fontSize: 14),
+                          isError ? 'Không thể phân tích ảnh' : 'Độ tin cậy nhận diện thấp',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: isError
+                                ? (isDark ? Colors.red.shade200 : Colors.red.shade900)
+                                : (isDark ? Colors.amber.shade200 : Colors.amber.shade900),
+                            fontSize: 14,
+                          ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           reason,
-                          style: TextStyle(fontSize: 12, color: isDark ? Colors.amber.shade100 : Colors.amber.shade900, height: 1.3),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: isError
+                                ? (isDark ? Colors.red.shade100 : Colors.red.shade900)
+                                : (isDark ? Colors.amber.shade100 : Colors.amber.shade900),
+                            height: 1.3,
+                          ),
                         ),
                       ],
                     ),

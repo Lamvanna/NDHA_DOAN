@@ -279,6 +279,16 @@ class AdminDashboardStats(BaseModel):
     recognitions_by_date: List[dict]
     foods_by_category: List[dict]
     foods_by_province: List[dict]
+    total_views: int = 0
+    new_users_7d: int = 0
+    active_users: int = 0
+    low_confidence_recognitions: int = 0
+    avg_inference_ms: float = 0.0
+    total_favorites: int = 0
+    pending_feedbacks: int = 0
+    users_by_date: List[dict] = []
+    recognitions_by_month: List[dict] = []
+    recent_activity: List[dict] = []
 
 
 class AIModelItem(BaseModel):

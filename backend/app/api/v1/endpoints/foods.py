@@ -16,6 +16,7 @@ from app.db.session import get_db
 from app.models.models import Food, FoodImage, Category, Province, Favorite, FoodIngredient, Ingredient, User
 from app.schemas.schemas import FoodListItem, FoodDetail, FoodCreate, FoodUpdate, FoodImageResponse, IngredientResponse
 from app.api.deps import get_current_user_optional, get_current_admin
+from app.services.activity_log import log_activity
 
 router = APIRouter()
 
@@ -279,6 +280,7 @@ def create_food(
     def_img = FoodImage(food_id=food.id, image_url=f"/uploads/foods/{food.slug}.jpg", caption=food.name, is_primary=True)
     db.add(def_img)
     db.commit()
+    log_activity(db, admin, "CREATE", "food", food.id, f"Tạo món ăn '{food.name}'")
 
     return get_food_detail(id=food.id, db=db, current_user=admin)
 
@@ -306,6 +308,7 @@ def update_food(
 
     db.commit()
     db.refresh(food)
+    log_activity(db, admin, "UPDATE", "food", food.id, f"Cập nhật món ăn '{food.name}'")
     return get_food_detail(id=food.id, db=db, current_user=admin)
 
 
@@ -325,6 +328,8 @@ def delete_food(
     if not food:
         raise HTTPException(status_code=404, detail="Không tìm thấy món ăn.")
 
+    food_name = food.name
     db.delete(food)
     db.commit()
+    log_activity(db, admin, "DELETE", "food", id, f"Xóa món ăn '{food_name}'")
     return None

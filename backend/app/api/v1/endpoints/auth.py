@@ -15,11 +15,17 @@ from app.core.config import settings
 from app.models.models import User, Role
 from app.schemas.schemas import UserRegister, UserLogin, ForgotPasswordRequest, TokenResponse, UserProfile
 from app.api.deps import get_current_user
+from app.core.rate_limit import login_limiter, register_limiter
 
 router = APIRouter()
 
 
-@router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/register",
+    response_model=TokenResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(register_limiter)],
+)
 def register(user_in: UserRegister, db: Session = Depends(get_db)):
     """Đăng ký tài khoản người dùng mới."""
     existing_user = db.query(User).filter(User.email == user_in.email).first()
@@ -59,7 +65,7 @@ def register(user_in: UserRegister, db: Session = Depends(get_db)):
     )
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post("/login", response_model=TokenResponse, dependencies=[Depends(login_limiter)])
 def login(login_data: UserLogin, db: Session = Depends(get_db)):
     """Đăng nhập email và mật khẩu."""
     user = db.query(User).filter(User.email == login_data.email).first()

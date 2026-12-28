@@ -7,13 +7,14 @@ GET  /api/recognition/{id}
 
 import os
 import uuid
-import shutil
 from typing import List, Optional
+from PIL import Image
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, status
 from sqlalchemy.orm import Session, joinedload, selectinload
 from sqlalchemy import desc
 from app.db.session import get_db
 from app.core.config import settings
+from app.core.rate_limit import predict_limiter
 from app.models.models import Food, RecognitionHistory, RecognitionResult, User
 from app.schemas.schemas import RecognitionResponse, RecognitionHistoryItem, TopPrediction, FoodDetail
 from app.services.ai_inference import classifier_service
@@ -23,7 +24,14 @@ from app.api.v1.endpoints.foods import get_food_detail
 router = APIRouter()
 
 
-@router.post("/predict", response_model=RecognitionResponse)
+def _primary_food_image_url(food: Optional[Food]) -> Optional[str]:
+    if not food:
+        return None
+    prim = next((im.image_url for im in food.images if im.is_primary), None)
+    return prim or (food.images[0].image_url if food.images else f"/uploads/foods/{food.slug}.jpg")
+
+
+@router.post("/predict", response_model=RecognitionResponse, dependencies=[Depends(predict_limiter)])
 async def predict_food(
     image: UploadFile = File(..., description="Tập tin hình ảnh món ăn (JPG/PNG)"),
     db: Session = Depends(get_db),
@@ -43,12 +51,32 @@ async def predict_food(
             detail="Định dạng tập tin không được hỗ trợ. Vui lòng tải lên ảnh JPG, PNG hoặc WebP."
         )
 
-    # 2. Save uploaded image to uploads/recognition/
+    # 2. Enforce max upload size (10 MB)
+    max_bytes = settings.MAX_UPLOAD_MB * 1024 * 1024
+    content = await image.read()
+    if len(content) > max_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"Kích thước ảnh vượt quá giới hạn cho phép ({settings.MAX_UPLOAD_MB} MB)."
+        )
+
+    # 3. Save uploaded image to uploads/recognition/ and verify with Pillow before inference
     unique_filename = f"recog_{uuid.uuid4().hex[:12]}_{int(uuid.uuid1().time)}{file_ext}"
     saved_filepath = os.path.join(settings.RECOGNITION_UPLOADS_DIR, unique_filename)
 
     with open(saved_filepath, "wb") as buffer:
-        shutil.copyfileobj(image.file, buffer)
+        buffer.write(content)
+
+    try:
+        with Image.open(saved_filepath) as img:
+            img.verify()
+    except Exception:
+        if os.path.exists(saved_filepath):
+            os.remove(saved_filepath)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Tập tin tải lên không phải hình ảnh hợp lệ hoặc đã bị hỏng."
+        )
 
     relative_url = f"/uploads/recognition/{unique_filename}"
 
@@ -81,10 +109,7 @@ async def predict_food(
         food_record = food_by_label.get(p["class_label"])
         food_id = food_record.id if food_record else None
 
-        img_url = None
-        if food_record:
-            prim = next((im.image_url for im in food_record.images if im.is_primary), None)
-            img_url = prim or (food_record.images[0].image_url if food_record.images else f"/uploads/foods/{food_record.slug}.jpg")
+        img_url = _primary_food_image_url(food_record)
 
         enriched_top_preds.append(TopPrediction(
             rank=p["rank"],
@@ -191,8 +216,17 @@ def get_recognition_item(
     if not r:
         raise HTTPException(status_code=404, detail="Không tìm thấy bản ghi nhận dạng.")
 
-    # Fetch results
-    results = db.query(RecognitionResult).filter(RecognitionResult.history_id == r.id).order_by(RecognitionResult.rank.asc()).all()
+    # Fetch results with eager-loaded food/province/images
+    results = (
+        db.query(RecognitionResult)
+        .options(
+            joinedload(RecognitionResult.food).joinedload(Food.province),
+            joinedload(RecognitionResult.food).selectinload(Food.images),
+        )
+        .filter(RecognitionResult.history_id == r.id)
+        .order_by(RecognitionResult.rank.asc())
+        .all()
+    )
 
     enriched_top = []
     for res in results:
@@ -207,7 +241,7 @@ def get_recognition_item(
             percentage=f"{res.probability * 100.0:.1f}%",
             short_description=food.short_description if food else None,
             province_name=food.province.name if (food and food.province) else None,
-            image_url=f"/uploads/foods/{food.slug}.jpg" if food else None
+            image_url=_primary_food_image_url(food)
         ))
 
     matched_detail = None
@@ -218,7 +252,7 @@ def get_recognition_item(
         status=r.status,
         confidence_score=r.confidence_score,
         percentage=f"{r.confidence_score * 100.0:.1f}%",
-        inference_time_ms=r.inference_time_ms or 12.5,
+        inference_time_ms=r.inference_time_ms if r.inference_time_ms is not None else 0.0,
         model_version=r.model_version,
         input_image_url=r.input_image_path,
         predicted_food=matched_detail,

@@ -171,8 +171,19 @@ class ApiService {
   }
 
   // ================= AI RECOGNITION =================
+  static const int maxUploadBytes = 10 * 1024 * 1024; // 10 MB
+
   Future<RecognitionResultModel> predictFoodImage(String imagePath) async {
     try {
+      final file = File(imagePath);
+      if (!await file.exists()) {
+        throw 'Không tìm thấy tệp ảnh đã chọn. Vui lòng chọn lại.';
+      }
+      final fileSize = await file.length();
+      if (fileSize > maxUploadBytes) {
+        throw 'Ảnh vượt quá dung lượng tối đa 10 MB. Vui lòng chọn ảnh nhẹ hơn.';
+      }
+
       final filename = imagePath.split(Platform.pathSeparator).last;
       final formData = FormData.fromMap({
         'image': await MultipartFile.fromFile(imagePath, filename: filename),
@@ -181,6 +192,7 @@ class ApiService {
       final res = await _dio.post(ApiConstants.predict, data: formData);
       return RecognitionResultModel.fromJson(res.data);
     } catch (e) {
+      if (e is String) rethrow;
       throw _handleError(e, 'Không thể kết nối dịch vụ nhận dạng AI');
     }
   }
@@ -268,33 +280,8 @@ class ApiService {
     try {
       final res = await _dio.get(ApiConstants.notifications);
       return List<Map<String, dynamic>>.from(res.data);
-    } catch (e) {
-      return [
-        {
-          'id': 1,
-          'title': 'Chào mừng bạn đến với Mekong Food AI!',
-          'message': 'Ứng dụng nhận diện và khám phá văn hóa ẩm thực Đồng bằng sông Cửu Long & Khmer Nam Bộ.',
-          'type': 'WELCOME',
-          'is_read': false,
-          'created_at': DateTime.now().toIso8601String(),
-        },
-        {
-          'id': 2,
-          'title': 'Tính năng mới: AI Nhận Dạng 25 Món Đặc Sản',
-          'message': 'Chụp ảnh món ăn ngay hôm nay để trải nghiệm mô hình MobileNetV3 với độ chính xác cao.',
-          'type': 'FEATURE',
-          'is_read': false,
-          'created_at': DateTime.now().subtract(const Duration(hours: 3)).toIso8601String(),
-        },
-        {
-          'id': 3,
-          'title': 'Khám phá đặc sản Khmer Nam Bộ',
-          'message': 'Khám phá hương vị cốm dẹp Ombok, bún nước lèo và bánh cống Sóc Trăng trứ danh.',
-          'type': 'DISCOVERY',
-          'is_read': true,
-          'created_at': DateTime.now().subtract(const Duration(days: 1)).toIso8601String(),
-        }
-      ];
+    } catch (_) {
+      return [];
     }
   }
 
@@ -332,11 +319,35 @@ class ApiService {
   // Error Helper
   String _handleError(dynamic error, String defaultMsg) {
     if (error is DioException) {
-      if (error.response?.data != null && error.response?.data is Map) {
-        return error.response?.data['detail'] ?? defaultMsg;
+      final statusCode = error.response?.statusCode;
+      String? serverDetail;
+      final data = error.response?.data;
+      if (data is Map && data['detail'] != null) {
+        serverDetail = data['detail'].toString();
       }
-      if (error.type == DioExceptionType.connectionTimeout || error.type == DioExceptionType.connectionError) {
-        return 'Không thể kết nối đến máy chủ Backend ($defaultMsg). Vui lòng kiểm tra mạng.';
+
+      if (statusCode == 413) {
+        return serverDetail ?? 'Ảnh vượt quá dung lượng tối đa 10 MB. Vui lòng chọn ảnh nhẹ hơn.';
+      }
+      if (statusCode == 400) {
+        return serverDetail ?? 'Ảnh không hợp lệ hoặc bị hỏng. Vui lòng chọn tệp ảnh JPG/PNG khác.';
+      }
+      if (statusCode == 429) {
+        return serverDetail ?? 'Bạn đã gửi quá nhiều yêu cầu. Vui lòng đợi một lát rồi thử lại.';
+      }
+      if (statusCode != null && statusCode >= 500) {
+        return serverDetail ?? 'Máy chủ AI đang gặp sự cố ($statusCode). Vui lòng thử lại sau.';
+      }
+      if (serverDetail != null && serverDetail.isNotEmpty) {
+        return serverDetail;
+      }
+      if (error.type == DioExceptionType.connectionTimeout ||
+          error.type == DioExceptionType.sendTimeout ||
+          error.type == DioExceptionType.receiveTimeout) {
+        return 'Hết thời gian chờ kết nối đến máy chủ ($defaultMsg). Vui lòng thử lại.';
+      }
+      if (error.type == DioExceptionType.connectionError) {
+        return 'Không có kết nối mạng hoặc không thể truy cập máy chủ ($defaultMsg).';
       }
     }
     return defaultMsg;

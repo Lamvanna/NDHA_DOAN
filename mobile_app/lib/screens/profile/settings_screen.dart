@@ -18,6 +18,7 @@ class SettingsScreen extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = isDark ? const Color(0xFF1E3326) : Colors.white;
     final sectionHeaderColor = isDark ? const Color(0xFF5DB07E) : AppTheme.primaryDark;
+    final mutedColor = isDark ? const Color(0xFFA5B2A8) : AppTheme.textMuted;
 
     return Scaffold(
       backgroundColor: isDark ? const Color(0xFF14241B) : AppTheme.creamWhite,
@@ -54,7 +55,7 @@ class SettingsScreen extends StatelessWidget {
                         : themeProvider.currentLanguage == 'en'
                             ? 'English'
                             : 'Tiếng Việt (Mặc định)',
-                    style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                    style: TextStyle(fontSize: 12, color: mutedColor),
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _showLanguageDialog(context, themeProvider),
@@ -79,21 +80,21 @@ class SettingsScreen extends StatelessWidget {
                 ListTile(
                   leading: const Icon(Icons.camera_alt_outlined, color: AppTheme.primaryGreen),
                   title: const Text('Quyền Máy Ảnh (Camera)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                  subtitle: const Text('Dùng để chụp ảnh nhận dạng món ăn trực tiếp', style: TextStyle(fontSize: 11, color: AppTheme.textMuted)),
+                  subtitle: Text('Dùng để chụp ảnh nhận dạng món ăn trực tiếp', style: TextStyle(fontSize: 11, color: mutedColor)),
                   trailing: const Icon(Icons.check_circle, color: AppTheme.primaryGreen, size: 18),
                 ),
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.photo_library_outlined, color: Colors.blue),
                   title: const Text('Quyền Thư Viện Ảnh (Gallery)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                  subtitle: const Text('Dùng để chọn ảnh món ăn có sẵn từ thiết bị', style: TextStyle(fontSize: 11, color: AppTheme.textMuted)),
+                  subtitle: Text('Dùng để chọn ảnh món ăn có sẵn từ thiết bị', style: TextStyle(fontSize: 11, color: mutedColor)),
                   trailing: const Icon(Icons.check_circle, color: AppTheme.primaryGreen, size: 18),
                 ),
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.cleaning_services_outlined, color: Colors.amber),
                   title: const Text('Xóa bộ nhớ đệm hình ảnh', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                  subtitle: const Text('Giải phóng dung lượng lưu trữ cục bộ', style: TextStyle(fontSize: 11, color: AppTheme.textMuted)),
+                  subtitle: Text('Giải phóng dung lượng lưu trữ cục bộ', style: TextStyle(fontSize: 11, color: mutedColor)),
                   onTap: () {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(content: Text('Đã dọn dẹp sạch bộ nhớ đệm!')),
@@ -162,7 +163,7 @@ class SettingsScreen extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Phiên bản ứng dụng', style: TextStyle(fontSize: 13, color: AppTheme.textMuted)),
+                    Text('Phiên bản ứng dụng', style: TextStyle(fontSize: 13, color: mutedColor)),
                     Text('v1.0.0 (Thesis Edition)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: sectionHeaderColor)),
                   ],
                 ),
@@ -170,8 +171,8 @@ class SettingsScreen extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Mô hình Deep Learning', style: TextStyle(fontSize: 13, color: AppTheme.textMuted)),
-                    Text('MobileNetV3-Small (PyTorch)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppTheme.primaryGreen)),
+                    Text('Mô hình Deep Learning', style: TextStyle(fontSize: 13, color: mutedColor)),
+                    Text('MobileNetV3-Small (PyTorch)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: sectionHeaderColor)),
                   ],
                 ),
               ],

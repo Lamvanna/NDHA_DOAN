@@ -3,15 +3,22 @@ MEKONG FOOD AI - Main FastAPI Application
 Đồ án tốt nghiệp: Ứng dụng nhận dạng và giới thiệu ẩm thực Đồng bằng sông Cửu Long & Khmer Nam Bộ
 """
 
+import logging
 import os
+import time
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import RedirectResponse
 from app.core.config import settings
 from app.db.init_db import init_db
 from app.api.v1.api import api_router
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+logger = logging.getLogger("mekong.api")
 
 
 @asynccontextmanager
@@ -19,6 +26,10 @@ async def lifespan(app: FastAPI):
     # Startup: Initialize Database & Seed initial data
     print("==================================================")
     print(f"Starting {settings.PROJECT_NAME} v{settings.PROJECT_VERSION}")
+    if settings.using_default_secret_key:
+        logger.warning(
+            "SECURITY WARNING: Using default SECRET_KEY. Set SECRET_KEY in environment for production."
+        )
     print("Initializing Database & Seed Data...")
     init_db()
     print("System Ready! Swagger docs at http://localhost:8000/docs")
@@ -48,13 +59,29 @@ app = FastAPI(
 )
 
 # CORS Middleware for Flutter Mobile App & Admin Web
+_allowed_origins = settings.allowed_origins_list
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=_allowed_origins,
+    allow_credentials=(_allowed_origins != ["*"]),
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def request_logging_middleware(request: Request, call_next):
+    start = time.perf_counter()
+    response = await call_next(request)
+    duration_ms = (time.perf_counter() - start) * 1000.0
+    logger.info(
+        "%s %s -> %s (%.1fms)",
+        request.method,
+        request.url.path,
+        response.status_code,
+        duration_ms,
+    )
+    return response
 
 # Mount Uploads directory for food images and user recognition uploads
 app.mount("/uploads", StaticFiles(directory=settings.UPLOADS_DIR), name="uploads")

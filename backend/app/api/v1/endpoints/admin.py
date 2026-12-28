@@ -9,25 +9,70 @@ GET  /api/admin/recognitions
 """
 
 import os
-import json
+import platform
 import shutil
+import time
 import uuid
 from datetime import datetime, timedelta
-from typing import List, Optional
+from typing import List, Literal, Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
-from pydantic import BaseModel
-from sqlalchemy.orm import Session
-from sqlalchemy import func, desc
-from app.core.config import settings
-from app.db.session import get_db
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session, joinedload, selectinload
+from sqlalchemy import func, desc, or_
+from app.core.config import APP_STARTED_AT, settings
+from app.db.session import engine, get_db
 from app.models.models import (
-    User, Food, Category, Province, FoodImage, Ingredient, FoodIngredient,
-    RecognitionHistory, RecognitionResult, AIModel, Feedback
+    ActivityLog, User, Role, Food, Category, Province, FoodImage, Ingredient, FoodIngredient,
+    RecognitionHistory, RecognitionResult, AIModel, Feedback, Favorite, Notification
 )
-from app.schemas.schemas import AdminDashboardStats, AIModelItem, UserProfile
+from app.schemas.schemas import AdminDashboardStats, AIModelItem
 from app.api.deps import get_current_admin
+from app.services.activity_log import log_activity
+from app.services.ai_inference import classifier_service
 
 router = APIRouter()
+
+
+def _fmt_dt(dt: Optional[datetime]) -> str:
+    return dt.strftime("%Y-%m-%d %H:%M:%S") if dt else ""
+
+
+def _build_user_detail(db: Session, user: User) -> dict:
+    rec_count = db.query(func.count(RecognitionHistory.id)).filter(RecognitionHistory.user_id == user.id).scalar() or 0
+    fav_count = db.query(func.count(Favorite.id)).filter(Favorite.user_id == user.id).scalar() or 0
+    fb_count = db.query(func.count(Feedback.id)).filter(Feedback.user_id == user.id).scalar() or 0
+    recent_recs = (
+        db.query(RecognitionHistory)
+        .options(joinedload(RecognitionHistory.predicted_food))
+        .filter(RecognitionHistory.user_id == user.id)
+        .order_by(desc(RecognitionHistory.created_at))
+        .limit(10)
+        .all()
+    )
+    return {
+        "id": user.id,
+        "full_name": user.full_name,
+        "email": user.email,
+        "phone": user.phone,
+        "avatar_url": user.avatar_url,
+        "role": user.role.name if user.role else "user",
+        "is_active": user.is_active,
+        "created_at": _fmt_dt(user.created_at),
+        "updated_at": _fmt_dt(user.updated_at),
+        "recognitions_count": rec_count,
+        "favorites_count": fav_count,
+        "feedbacks_count": fb_count,
+        "recent_recognitions": [
+            {
+                "id": r.id,
+                "predicted_food": r.predicted_food.name if r.predicted_food else r.predicted_label,
+                "confidence_score": f"{r.confidence_score * 100:.1f}%",
+                "status": r.status,
+                "created_at": _fmt_dt(r.created_at),
+            }
+            for r in recent_recs
+        ],
+    }
 
 
 @router.get("/dashboard", response_model=AdminDashboardStats)
@@ -37,16 +82,27 @@ def get_dashboard_stats(
 ):
     """
     Thống kê tổng hợp cho Dashboard Quản Trị (phục vụ biểu đồ Chart.js):
-    Tổng số món ăn, người dùng, lượt nhận dạng, tỷ lệ thành công, biểu đồ hoạt động.
+    Toàn bộ số liệu đều lấy trực tiếp từ cơ sở dữ liệu (0 khi chưa có dữ liệu).
     """
     total_foods = db.query(Food).count()
     total_users = db.query(User).count()
     total_recog = db.query(RecognitionHistory).count()
     success_recog = db.query(RecognitionHistory).filter(RecognitionHistory.status == "SUCCESS").count()
+    low_conf_recog = db.query(RecognitionHistory).filter(RecognitionHistory.status == "LOW_CONFIDENCE").count()
 
-    rate = (success_recog / total_recog * 100.0) if total_recog > 0 else 94.5
+    rate = (success_recog / total_recog * 100.0) if total_recog > 0 else 0.0
+    total_views = int(db.query(func.coalesce(func.sum(Food.view_count), 0)).scalar() or 0)
+    seven_days_ago = datetime.utcnow() - timedelta(days=7)
+    new_users_7d = db.query(User).filter(User.created_at >= seven_days_ago).count()
+    active_users = db.query(User).filter(User.is_active == True).count()
+    avg_inf = db.query(func.avg(RecognitionHistory.inference_time_ms)).filter(
+        RecognitionHistory.inference_time_ms.isnot(None)
+    ).scalar()
+    avg_inference_ms = round(float(avg_inf or 0.0), 1)
+    total_favorites = db.query(Favorite).count()
+    pending_feedbacks = db.query(Feedback).filter(Feedback.status == "PENDING").count()
 
-    # Top 5 recognized foods
+    # Top 6 recognized foods
     top_foods = db.query(
         Food.id, Food.name, Food.ai_class_label, Food.recognition_count, Food.view_count
     ).order_by(desc(Food.recognition_count)).limit(6).all()
@@ -56,68 +112,262 @@ def get_dashboard_stats(
         for f in top_foods
     ]
 
-    # Activity over last 7 days (date, count)
+    # Activity over last 7 days (real counts)
     today = datetime.utcnow().date()
     activity_by_date = []
+    users_by_date = []
     for i in range(6, -1, -1):
         day = today - timedelta(days=i)
         day_str = day.strftime("%d/%m")
-        # Count records created on this day
-        cnt = db.query(RecognitionHistory).filter(
-            func.date(RecognitionHistory.created_at) == day
-        ).count()
-        # Add baseline for demo aesthetics if fresh db
-        cnt_val = cnt if cnt > 0 else (12 + (i * 3) % 15)
-        activity_by_date.append({"date": day_str, "count": cnt_val})
+        rec_cnt = db.query(RecognitionHistory).filter(func.date(RecognitionHistory.created_at) == day).count()
+        usr_cnt = db.query(User).filter(func.date(User.created_at) == day).count()
+        activity_by_date.append({"date": day_str, "count": rec_cnt})
+        users_by_date.append({"date": day_str, "count": usr_cnt})
+
+    # Recognitions by month (last 6 months, oldest -> newest)
+    month_keys = []
+    for i in range(5, -1, -1):
+        m = today.month - i
+        y = today.year
+        while m <= 0:
+            m += 12
+            y -= 1
+        month_keys.append((y, m))
+
+    first_y, first_m = month_keys[0]
+    month_start = datetime(first_y, first_m, 1)
+    rec_dates = db.query(RecognitionHistory.created_at).filter(
+        RecognitionHistory.created_at >= month_start
+    ).all()
+    month_counts = {k: 0 for k in month_keys}
+    for (dt,) in rec_dates:
+        if dt and (dt.year, dt.month) in month_counts:
+            month_counts[(dt.year, dt.month)] += 1
+    recognitions_by_month = [
+        {"month": f"{m:02d}/{y}", "count": month_counts[(y, m)]}
+        for (y, m) in month_keys
+    ]
 
     # Foods by category
     cats = db.query(Category).all()
-    foods_by_cat = []
-    for c in cats:
-        c_count = db.query(Food).filter(Food.category_id == c.id).count()
-        foods_by_cat.append({"category": c.name, "count": c_count})
+    cat_counts = dict(
+        db.query(Food.category_id, func.count(Food.id)).group_by(Food.category_id).all()
+    )
+    foods_by_cat = [{"category": c.name, "count": cat_counts.get(c.id, 0)} for c in cats]
 
     # Foods by province
     provs = db.query(Province).all()
-    foods_by_prov = []
-    for p in provs:
-        p_count = db.query(Food).filter(Food.province_id == p.id).count()
-        if p_count > 0:
-            foods_by_prov.append({"province": p.name, "count": p_count})
+    prov_counts = dict(
+        db.query(Food.province_id, func.count(Food.id)).group_by(Food.province_id).all()
+    )
+    foods_by_prov = [
+        {"province": p.name, "count": prov_counts[p.id]}
+        for p in provs if prov_counts.get(p.id, 0) > 0
+    ]
+
+    # Recent activity feed (max 10, newest first)
+    feed_items = []
+    for r in (
+        db.query(RecognitionHistory)
+        .options(joinedload(RecognitionHistory.predicted_food), joinedload(RecognitionHistory.user))
+        .order_by(desc(RecognitionHistory.created_at))
+        .limit(10)
+        .all()
+    ):
+        if not r.created_at:
+            continue
+        food_name = r.predicted_food.name if r.predicted_food else r.predicted_label
+        who = r.user.full_name if r.user else "Khách"
+        feed_items.append((r.created_at, {
+            "type": "recognition",
+            "title": f"Nhận dạng: {food_name}",
+            "subtitle": f"{who} • {r.confidence_score * 100:.1f}% ({r.status})",
+            "created_at": _fmt_dt(r.created_at),
+        }))
+
+    for u in db.query(User).order_by(desc(User.created_at)).limit(10).all():
+        if not u.created_at:
+            continue
+        feed_items.append((u.created_at, {
+            "type": "user",
+            "title": f"Người dùng mới: {u.full_name}",
+            "subtitle": u.email,
+            "created_at": _fmt_dt(u.created_at),
+        }))
+
+    for fb in db.query(Feedback).order_by(desc(Feedback.created_at)).limit(10).all():
+        if not fb.created_at:
+            continue
+        feed_items.append((fb.created_at, {
+            "type": "feedback",
+            "title": f"Phản hồi ({fb.status})",
+            "subtitle": (fb.comment or "")[:80],
+            "created_at": _fmt_dt(fb.created_at),
+        }))
+
+    for al in (
+        db.query(ActivityLog)
+        .options(joinedload(ActivityLog.admin))
+        .order_by(desc(ActivityLog.created_at))
+        .limit(10)
+        .all()
+    ):
+        if not al.created_at:
+            continue
+        adm_name = al.admin.full_name if al.admin else "Admin"
+        feed_items.append((al.created_at, {
+            "type": "admin",
+            "title": f"{adm_name}: {al.action} {al.entity}",
+            "subtitle": (al.description or "")[:80],
+            "created_at": _fmt_dt(al.created_at),
+        }))
+
+    feed_items.sort(key=lambda x: x[0], reverse=True)
+    recent_activity = [item for _, item in feed_items[:10]]
 
     return AdminDashboardStats(
         total_foods=total_foods,
         total_users=total_users,
-        total_recognitions=total_recog if total_recog > 0 else 85,
-        successful_recognitions=success_recog if success_recog > 0 else 81,
+        total_recognitions=total_recog,
+        successful_recognitions=success_recog,
         success_rate_percentage=round(rate, 1),
         top_recognized_foods=top_foods_list,
         recognitions_by_date=activity_by_date,
         foods_by_category=foods_by_cat,
-        foods_by_province=foods_by_prov
+        foods_by_province=foods_by_prov,
+        total_views=total_views,
+        new_users_7d=new_users_7d,
+        active_users=active_users,
+        low_confidence_recognitions=low_conf_recog,
+        avg_inference_ms=avg_inference_ms,
+        total_favorites=total_favorites,
+        pending_feedbacks=pending_feedbacks,
+        users_by_date=users_by_date,
+        recognitions_by_month=recognitions_by_month,
+        recent_activity=recent_activity,
     )
+
+
+class UserAdminUpdatePayload(BaseModel):
+    full_name: Optional[str] = None
+    phone: Optional[str] = None
+    role: Optional[Literal["admin", "user"]] = None
+    is_active: Optional[bool] = None
 
 
 @router.get("/users")
 def get_users_list(
+    q: Optional[str] = Query(None),
+    role: Optional[str] = Query(None),
+    status: Optional[str] = Query(None),
     skip: int = 0,
     limit: int = 50,
     db: Session = Depends(get_db),
     admin: User = Depends(get_current_admin)
 ):
-    """Danh sách người dùng hệ thống."""
-    users = db.query(User).offset(skip).limit(limit).all()
-    result = []
-    for u in users:
-        result.append({
+    """Danh sách người dùng hệ thống với tìm kiếm và lọc phía server."""
+    query = db.query(User).options(joinedload(User.role))
+    if q and q.strip():
+        term = f"%{q.strip()}%"
+        query = query.filter(
+            or_(User.full_name.ilike(term), User.email.ilike(term), User.phone.ilike(term))
+        )
+    if role in ("admin", "user"):
+        query = query.filter(User.role.has(Role.name == role))
+    if status == "active":
+        query = query.filter(User.is_active == True)
+    elif status == "locked":
+        query = query.filter(User.is_active == False)
+
+    users = query.order_by(User.id.asc()).offset(skip).limit(limit).all()
+    user_ids = [u.id for u in users]
+    rec_counts = (
+        dict(
+            db.query(RecognitionHistory.user_id, func.count(RecognitionHistory.id))
+            .filter(RecognitionHistory.user_id.in_(user_ids))
+            .group_by(RecognitionHistory.user_id)
+            .all()
+        )
+        if user_ids else {}
+    )
+    fav_counts = (
+        dict(
+            db.query(Favorite.user_id, func.count(Favorite.id))
+            .filter(Favorite.user_id.in_(user_ids))
+            .group_by(Favorite.user_id)
+            .all()
+        )
+        if user_ids else {}
+    )
+
+    return [
+        {
             "id": u.id,
             "full_name": u.full_name,
             "email": u.email,
+            "phone": u.phone,
+            "avatar_url": u.avatar_url,
             "role": u.role.name if u.role else "user",
             "is_active": u.is_active,
-            "created_at": u.created_at.strftime("%Y-%m-%d %H:%M:%S") if u.created_at else ""
-        })
-    return result
+            "recognitions_count": rec_counts.get(u.id, 0),
+            "favorites_count": fav_counts.get(u.id, 0),
+            "created_at": _fmt_dt(u.created_at),
+        }
+        for u in users
+    ]
+
+
+@router.get("/users/{id}")
+def get_user_detail(
+    id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin)
+):
+    """Chi tiết người dùng kèm thống kê và lịch sử nhận dạng gần nhất."""
+    user = db.query(User).options(joinedload(User.role)).filter(User.id == id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Không tìm thấy người dùng.")
+    return _build_user_detail(db, user)
+
+
+@router.put("/users/{id}")
+def update_user(
+    id: int,
+    payload: UserAdminUpdatePayload,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin)
+):
+    """Cập nhật thông tin hoặc phân quyền người dùng (chống tự hạ quyền/tự khóa)."""
+    user = db.query(User).options(joinedload(User.role)).filter(User.id == id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Không tìm thấy người dùng.")
+
+    if user.id == admin.id:
+        if payload.is_active is False or (payload.role is not None and payload.role != "admin"):
+            raise HTTPException(
+                status_code=400,
+                detail="Không thể tự hạ quyền hoặc tự khóa tài khoản quản trị hiện tại.",
+            )
+
+    if payload.full_name is not None:
+        cleaned = payload.full_name.strip()
+        if not cleaned:
+            raise HTTPException(status_code=400, detail="Họ tên không được để trống.")
+        user.full_name = cleaned
+    if payload.phone is not None:
+        user.phone = payload.phone.strip() or None
+    if payload.role is not None:
+        target_role = db.query(Role).filter(Role.name == payload.role).first()
+        if not target_role:
+            raise HTTPException(status_code=400, detail="Vai trò không hợp lệ.")
+        user.role_id = target_role.id
+    if payload.is_active is not None:
+        user.is_active = payload.is_active
+
+    db.commit()
+    db.refresh(user)
+    log_activity(db, admin, "UPDATE", "user", user.id, f"Cập nhật người dùng '{user.email}'")
+    return _build_user_detail(db, user)
 
 
 @router.put("/users/{id}/toggle-status")
@@ -135,6 +385,8 @@ def toggle_user_status(
 
     user.is_active = not user.is_active
     db.commit()
+    state_label = "kích hoạt" if user.is_active else "khóa"
+    log_activity(db, admin, "TOGGLE", "user", user.id, f"Đã {state_label} tài khoản '{user.email}'")
     return {"id": user.id, "is_active": user.is_active, "message": "Đã cập nhật trạng thái người dùng."}
 
 
@@ -163,6 +415,7 @@ def activate_ai_model(
     db.query(AIModel).update({AIModel.is_active: False})
     model.is_active = True
     db.commit()
+    log_activity(db, admin, "ACTIVATE", "ai_model", model.id, f"Kích hoạt mô hình '{model.model_name}'")
     return {"message": f"Đã kích hoạt mô hình '{model.model_name}' ({model.architecture}) thành công."}
 
 
@@ -171,31 +424,112 @@ def get_all_recognitions(
     skip: int = 0,
     limit: int = 50,
     status_filter: Optional[str] = None,
+    q: Optional[str] = None,
     db: Session = Depends(get_db),
     admin: User = Depends(get_current_admin)
 ):
     """Nhật ký lịch sử nhận dạng toàn hệ thống."""
-    query = db.query(RecognitionHistory)
+    query = db.query(RecognitionHistory).options(
+        joinedload(RecognitionHistory.predicted_food),
+        joinedload(RecognitionHistory.user),
+        selectinload(RecognitionHistory.results),
+    )
     if status_filter:
         query = query.filter(RecognitionHistory.status == status_filter)
+    if q and q.strip():
+        term = f"%{q.strip()}%"
+        query = (
+            query.outerjoin(Food, RecognitionHistory.predicted_food_id == Food.id)
+            .outerjoin(User, RecognitionHistory.user_id == User.id)
+            .filter(
+                or_(
+                    RecognitionHistory.predicted_label.ilike(term),
+                    Food.name.ilike(term),
+                    User.full_name.ilike(term),
+                    User.email.ilike(term),
+                )
+            )
+        )
 
     records = query.order_by(desc(RecognitionHistory.created_at)).offset(skip).limit(limit).all()
     result = []
     for r in records:
         food_name = r.predicted_food.name if r.predicted_food else r.predicted_label
         user_name = r.user.full_name if r.user else "Khách vãng lai"
+        top_preds = [
+            {
+                "rank": res.rank,
+                "name": res.class_name_vn,
+                "percentage": f"{res.probability * 100:.1f}%",
+            }
+            for res in sorted(r.results, key=lambda x: x.rank)
+        ]
         result.append({
             "id": r.id,
             "user_name": user_name,
             "predicted_food": food_name,
             "confidence_score": f"{r.confidence_score * 100:.1f}%",
+            "confidence_value": round(float(r.confidence_score), 4),
             "model_version": r.model_version,
             "status": r.status,
-            "latency_ms": f"{r.inference_time_ms:.1f}ms" if r.inference_time_ms else "12ms",
+            "latency_ms": f"{r.inference_time_ms:.1f}ms" if r.inference_time_ms is not None else "—",
+            "inference_time_ms": r.inference_time_ms,
             "image_url": r.input_image_path,
-            "created_at": r.created_at.strftime("%Y-%m-%d %H:%M:%S") if r.created_at else ""
+            "top_predictions": top_preds,
+            "created_at": _fmt_dt(r.created_at),
         })
     return result
+
+
+@router.get("/recognitions/stats")
+def get_recognition_stats(
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin)
+):
+    """Thống kê tổng hợp lịch sử nhận dạng AI."""
+    total = db.query(RecognitionHistory).count()
+    success = db.query(RecognitionHistory).filter(RecognitionHistory.status == "SUCCESS").count()
+    low_confidence = db.query(RecognitionHistory).filter(RecognitionHistory.status == "LOW_CONFIDENCE").count()
+    invalid = db.query(RecognitionHistory).filter(RecognitionHistory.status == "INVALID_IMAGE").count()
+    success_rate = round((success / total * 100.0) if total > 0 else 0.0, 1)
+
+    avg_conf_raw = db.query(func.avg(RecognitionHistory.confidence_score)).scalar()
+    avg_inf_raw = db.query(func.avg(RecognitionHistory.inference_time_ms)).filter(
+        RecognitionHistory.inference_time_ms.isnot(None)
+    ).scalar()
+
+    by_status_rows = (
+        db.query(RecognitionHistory.status, func.count(RecognitionHistory.id))
+        .group_by(RecognitionHistory.status)
+        .all()
+    )
+    top_label_rows = (
+        db.query(RecognitionHistory.predicted_label, func.count(RecognitionHistory.id).label("cnt"))
+        .group_by(RecognitionHistory.predicted_label)
+        .order_by(desc("cnt"))
+        .limit(8)
+        .all()
+    )
+    labels = [lbl for lbl, _ in top_label_rows]
+    food_map = (
+        {f.ai_class_label: f.name for f in db.query(Food).filter(Food.ai_class_label.in_(labels)).all()}
+        if labels else {}
+    )
+
+    return {
+        "total": total,
+        "success": success,
+        "low_confidence": low_confidence,
+        "invalid": invalid,
+        "success_rate": success_rate,
+        "avg_confidence": round(float(avg_conf_raw or 0.0), 4),
+        "avg_inference_ms": round(float(avg_inf_raw or 0.0), 1),
+        "by_status": [{"status": st, "count": cnt} for st, cnt in by_status_rows],
+        "top_labels": [
+            {"label": lbl, "food_name": food_map.get(lbl, lbl), "count": cnt}
+            for lbl, cnt in top_label_rows
+        ],
+    }
 
 
 @router.get("/ingredients")
@@ -293,6 +627,7 @@ def update_province(
     if payload.specialty_overview is not None:
         prov.specialty_overview = payload.specialty_overview.strip()
     db.commit()
+    log_activity(db, admin, "UPDATE", "province", prov.id, f"Cập nhật tỉnh thành '{prov.name}'")
     return {"id": prov.id, "name": prov.name, "message": "Đã cập nhật thông tin tỉnh thành."}
 
 
@@ -310,6 +645,7 @@ def create_ingredient(
     db.add(ing)
     db.commit()
     db.refresh(ing)
+    log_activity(db, admin, "CREATE", "ingredient", ing.id, f"Thêm nguyên liệu '{ing.name}'")
     return {"id": ing.id, "name": ing.name, "type": ing.type, "description": ing.description or "", "foods_count": 0}
 
 
@@ -332,6 +668,7 @@ def update_ingredient(
     ing.type = payload.type or "Khác"
     ing.description = payload.description
     db.commit()
+    log_activity(db, admin, "UPDATE", "ingredient", ing.id, f"Cập nhật nguyên liệu '{ing.name}'")
     return {"id": ing.id, "name": ing.name, "message": "Đã cập nhật nguyên liệu."}
 
 
@@ -345,8 +682,10 @@ def delete_ingredient(
     ing = db.query(Ingredient).filter(Ingredient.id == id).first()
     if not ing:
         raise HTTPException(status_code=404, detail="Không tìm thấy nguyên liệu.")
+    ing_name = ing.name
     db.delete(ing)
     db.commit()
+    log_activity(db, admin, "DELETE", "ingredient", id, f"Xóa nguyên liệu '{ing_name}'")
     return None
 
 
@@ -388,6 +727,7 @@ async def upload_food_image(
     db.add(new_img)
     db.commit()
     db.refresh(new_img)
+    log_activity(db, admin, "CREATE", "food_image", new_img.id, f"Tải ảnh cho món '{food.name}'")
     return {"id": new_img.id, "image_url": new_img.image_url, "is_primary": new_img.is_primary}
 
 
@@ -403,6 +743,7 @@ def delete_food_image(
         raise HTTPException(status_code=404, detail="Không tìm thấy hình ảnh.")
     db.delete(img)
     db.commit()
+    log_activity(db, admin, "DELETE", "food_image", image_id, f"Xóa ảnh món ăn #{image_id}")
     return None
 
 
@@ -419,6 +760,7 @@ def delete_recognition_log(
     db.query(RecognitionResult).filter(RecognitionResult.history_id == id).delete()
     db.delete(rec)
     db.commit()
+    log_activity(db, admin, "DELETE", "recognition", id, f"Xóa bản ghi nhận dạng #{id}")
     return None
 
 
@@ -435,6 +777,7 @@ def update_feedback_status(
         raise HTTPException(status_code=404, detail="Không tìm thấy phản hồi.")
     fb.status = payload.status
     db.commit()
+    log_activity(db, admin, "UPDATE", "feedback", fb.id, f"Cập nhật trạng thái phản hồi -> {fb.status}")
     return {"id": fb.id, "status": fb.status}
 
 
@@ -450,4 +793,106 @@ def delete_feedback(
         raise HTTPException(status_code=404, detail="Không tìm thấy phản hồi.")
     db.delete(fb)
     db.commit()
+    log_activity(db, admin, "DELETE", "feedback", id, f"Xóa phản hồi #{id}")
     return None
+
+
+class BroadcastNotificationPayload(BaseModel):
+    title: str
+    message: str
+    type: Literal["INFO", "SYSTEM", "PROMO"] = "INFO"
+
+
+class SystemConfigPayload(BaseModel):
+    confidence_threshold: float = Field(..., ge=0.05, le=0.95)
+
+
+@router.get("/activity-logs")
+def get_activity_logs(
+    action: Optional[str] = Query(None),
+    skip: int = 0,
+    limit: int = 50,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin)
+):
+    """Nhật ký thao tác của quản trị viên."""
+    query = db.query(ActivityLog).options(joinedload(ActivityLog.admin))
+    if action and action.strip():
+        query = query.filter(ActivityLog.action == action.strip().upper())
+    logs = query.order_by(desc(ActivityLog.created_at), desc(ActivityLog.id)).offset(skip).limit(limit).all()
+    return [
+        {
+            "id": lg.id,
+            "admin_name": lg.admin.full_name if lg.admin else "Hệ thống",
+            "action": lg.action,
+            "entity": lg.entity,
+            "entity_id": lg.entity_id,
+            "description": lg.description or "",
+            "created_at": _fmt_dt(lg.created_at),
+        }
+        for lg in logs
+    ]
+
+
+@router.post("/notifications/broadcast")
+def broadcast_notification(
+    payload: BroadcastNotificationPayload,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin)
+):
+    """Gửi thông báo hàng loạt đến toàn bộ người dùng đang hoạt động."""
+    title = payload.title.strip()
+    message = payload.message.strip()
+    if not title or not message:
+        raise HTTPException(status_code=400, detail="Tiêu đề và nội dung thông báo không được để trống.")
+
+    active_user_ids = [uid for (uid,) in db.query(User.id).filter(User.is_active == True).all()]
+    notifications = [
+        Notification(user_id=uid, title=title, message=message, type=payload.type)
+        for uid in active_user_ids
+    ]
+    if notifications:
+        db.add_all(notifications)
+        db.commit()
+
+    sent_count = len(notifications)
+    log_activity(db, admin, "BROADCAST", "notification", None, f"Gửi '{title}' tới {sent_count} người dùng")
+    return {"sent_count": sent_count}
+
+
+@router.get("/system-info")
+def get_system_info(
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin)
+):
+    """Thông tin hệ thống và cấu hình AI runtime."""
+    active_model = db.query(AIModel).filter(AIModel.is_active == True).first()
+    model_version = active_model.version if active_model else "MobileNetV3-Mekong-v1.0"
+    return {
+        "project_name": settings.PROJECT_NAME,
+        "version": settings.PROJECT_VERSION,
+        "model_version": model_version,
+        "model_loaded": classifier_service.model is not None,
+        "weights_path_exists": os.path.exists(classifier_service.weights_path),
+        "classes_count": len(classifier_service.class_names),
+        "confidence_threshold": settings.AI_CONFIDENCE_THRESHOLD,
+        "database_engine": engine.dialect.name,
+        "uptime_seconds": round(time.time() - APP_STARTED_AT, 1),
+        "python_version": platform.python_version(),
+        "max_upload_mb": settings.MAX_UPLOAD_MB,
+    }
+
+
+@router.put("/system-config")
+def update_system_config(
+    payload: SystemConfigPayload,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin)
+):
+    """Cập nhật cấu hình AI runtime (ngưỡng tin cậy 0.05–0.95)."""
+    settings.AI_CONFIDENCE_THRESHOLD = round(float(payload.confidence_threshold), 4)
+    log_activity(
+        db, admin, "CONFIG", "system_config", None,
+        f"Cập nhật ngưỡng tin cậy AI -> {settings.AI_CONFIDENCE_THRESHOLD}"
+    )
+    return get_system_info(db=db, admin=admin)

@@ -63,6 +63,8 @@ class RecognitionResultScreen extends StatelessWidget {
     final primaryText = isDark ? Colors.white : AppTheme.primaryDark;
     final bodyText = isDark ? Colors.white70 : AppTheme.textMuted;
 
+    final isLowConfidence = result.status == 'LOW_CONFIDENCE';
+
     return Scaffold(
       backgroundColor: bgColor,
       appBar: AppBar(
@@ -80,6 +82,57 @@ class RecognitionResultScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (isLowConfidence) ...[
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 16),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF33291A) : Colors.amber.shade50,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: isDark ? Colors.amber.shade700 : Colors.amber.shade300,
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      color: isDark ? Colors.amber.shade300 : Colors.amber.shade800,
+                      size: 24,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Độ tin cậy nhận diện thấp (${result.percentage})',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13.5,
+                              color: isDark ? Colors.amber.shade200 : Colors.amber.shade900,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            result.message.isNotEmpty
+                                ? result.message
+                                : 'Kết quả chỉ mang tính tham khảo. Bạn có thể xem Top 3 gợi ý hoặc chụp lại ảnh rõ hơn.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: isDark ? Colors.amber.shade100 : Colors.amber.shade900,
+                              height: 1.35,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             // Uploaded Food Image & Best Match Card
             Container(
               decoration: BoxDecoration(

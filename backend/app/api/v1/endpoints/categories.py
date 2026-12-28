@@ -12,6 +12,7 @@ from app.db.session import get_db
 from app.models.models import Category, Food, User
 from app.schemas.schemas import CategoryResponse, CategoryBase
 from app.api.deps import get_current_admin
+from app.services.activity_log import log_activity
 
 router = APIRouter()
 
@@ -60,6 +61,7 @@ def create_category(
     db.add(cat)
     db.commit()
     db.refresh(cat)
+    log_activity(db, admin, "CREATE", "category", cat.id, f"Tạo danh mục '{cat.name}'")
     return CategoryResponse(
         id=cat.id,
         name=cat.name,
@@ -95,6 +97,7 @@ def update_category(
     cat.description = cat_in.description
     db.commit()
     db.refresh(cat)
+    log_activity(db, admin, "UPDATE", "category", cat.id, f"Cập nhật danh mục '{cat.name}'")
 
     foods_count = db.query(func.count(Food.id)).filter(Food.category_id == cat.id).scalar() or 0
     return CategoryResponse(
@@ -125,6 +128,8 @@ def delete_category(
             detail=f"Không thể xóa danh mục '{cat.name}' vì vẫn còn {foods_count} món ăn."
         )
 
+    cat_name = cat.name
     db.delete(cat)
     db.commit()
+    log_activity(db, admin, "DELETE", "category", id, f"Xóa danh mục '{cat_name}'")
     return None

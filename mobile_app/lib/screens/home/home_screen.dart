@@ -118,16 +118,16 @@ class _HomeScreenState extends State<HomeScreen> {
                                     fit: BoxFit.scaleDown,
                                     alignment: Alignment.centerLeft,
                                     child: Row(
-                                      children: const [
+                                      children: [
                                         Text(
                                           'Mekong ',
                                           style: TextStyle(
                                             fontWeight: FontWeight.w800,
                                             fontSize: 19,
-                                            color: Color(0xFF28613F),
+                                            color: isDark ? const Color(0xFF6EE7A0) : const Color(0xFF28613F),
                                           ),
                                         ),
-                                        Text(
+                                        const Text(
                                           'Food AI',
                                           style: TextStyle(
                                             fontWeight: FontWeight.w800,
@@ -139,13 +139,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                     ),
                                   ),
                                   const SizedBox(height: 2),
-                                  const Text(
+                                  Text(
                                     'Khám phá ẩm thực Đồng bằng sông Cửu Long',
                                     maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.w500,
-                                      color: Color(0xFF555D56),
+                                      color: isDark ? const Color(0xFFA5B2A8) : const Color(0xFF555D56),
                                       height: 1.2,
                                     ),
                                   ),
