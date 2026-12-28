@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../config/api_constants.dart';
 import '../../config/app_theme.dart';
+import '../../config/design_tokens.dart';
 import '../../models/food_model.dart';
 import '../../models/recognition_result_model.dart';
 import '../../providers/favorite_provider.dart';
@@ -78,70 +79,75 @@ class RecognitionResultScreen extends StatelessWidget {
         ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.all(AppSpacing.lg + 4),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (isLowConfidence) ...[
-              Container(
-                width: double.infinity,
-                margin: const EdgeInsets.only(bottom: 16),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF33291A) : Colors.amber.shade50,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: isDark ? Colors.amber.shade700 : Colors.amber.shade300,
-                  ),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.warning_amber_rounded,
-                      color: isDark ? Colors.amber.shade300 : Colors.amber.shade800,
-                      size: 24,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
+            AnimatedSwitcher(
+              duration: AppMotion.normal,
+              switchInCurve: AppMotion.curve,
+              switchOutCurve: AppMotion.curve,
+              child: isLowConfidence
+                  ? Container(
+                      key: const ValueKey('low-confidence-banner'),
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: AppSpacing.lg),
+                      padding: const EdgeInsets.all(AppSpacing.md + 2),
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF33291A) : Colors.amber.shade50,
+                        borderRadius: AppRadius.mdAll,
+                        border: Border.all(
+                          color: isDark ? Colors.amber.shade700 : Colors.amber.shade300,
+                        ),
+                      ),
+                      child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            'Độ tin cậy nhận diện thấp (${result.percentage})',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13.5,
-                              color: isDark ? Colors.amber.shade200 : Colors.amber.shade900,
-                            ),
+                          Icon(
+                            Icons.warning_amber_rounded,
+                            color: isDark ? Colors.amber.shade300 : Colors.amber.shade800,
+                            size: 22,
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            result.message.isNotEmpty
-                                ? result.message
-                                : 'Kết quả chỉ mang tính tham khảo. Bạn có thể xem Top 3 gợi ý hoặc chụp lại ảnh rõ hơn.',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: isDark ? Colors.amber.shade100 : Colors.amber.shade900,
-                              height: 1.35,
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Độ tin cậy nhận diện thấp (${result.percentage})',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13.5,
+                                    color: isDark ? Colors.amber.shade200 : Colors.amber.shade900,
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.xs),
+                                Text(
+                                  result.message.isNotEmpty
+                                      ? result.message
+                                      : 'Kết quả chỉ mang tính tham khảo. Bạn có thể xem Top 3 gợi ý hoặc chụp lại ảnh rõ hơn.',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: isDark ? Colors.amber.shade100 : Colors.amber.shade900,
+                                    height: 1.35,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
                       ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+                    )
+                  : const SizedBox.shrink(),
+            ),
             // Uploaded Food Image & Best Match Card
             Container(
               decoration: BoxDecoration(
                 color: cardBg,
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: AppRadius.xlAll,
                 border: Border.all(color: borderColor),
-                boxShadow: [
-                  BoxShadow(color: Colors.black.withOpacity(isDark ? 0.2 : 0.06), blurRadius: 14, offset: const Offset(0, 4)),
-                ],
+                boxShadow: AppShadows.soft(isDark),
               ),
               clipBehavior: Clip.antiAlias,
               child: Column(
@@ -402,10 +408,16 @@ class RecognitionResultScreen extends StatelessWidget {
                     );
                   },
                   icon: const Icon(Icons.menu_book_rounded, size: 20),
-                  label: const Text('Xem Chi Tiết Món Ăn & Công Thức'),
+                  label: const Flexible(
+                    child: Text(
+                      'Xem Chi Tiết Món Ăn & Công Thức',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
             ],
 
             SizedBox(

@@ -274,7 +274,7 @@ function openConfirmModal({ title, message, okText = 'Xác nhận xóa', iconCla
       pendingConfirmAction = null;
     }
   };
-  document.getElementById('modal-confirm').style.display = 'flex';
+  openModal('modal-confirm');
 }
 
 // ================= LOGIN / LOGOUT =================
@@ -832,7 +832,7 @@ async function openCreateFoodForm() {
   document.getElementById('food-form-title').innerHTML = '<i class="fas fa-plus-circle text-primary"></i> Thêm Món Ăn Mới';
   document.getElementById('food-submit-btn').innerHTML = '<i class="fas fa-save"></i> Tạo Món Ăn';
   switchFoodModalTab('tab-basic', document.querySelector('#food-modal-tabs .modal-tab-btn'));
-  document.getElementById('modal-food-form').style.display = 'flex';
+  openModal('modal-food-form');
 }
 
 function autoFillSlugIfCreating() {
@@ -872,7 +872,7 @@ async function editFood(id) {
     document.getElementById('food-photo-file').value = '';
 
     switchFoodModalTab('tab-basic', document.querySelector('#food-modal-tabs .modal-tab-btn'));
-    document.getElementById('modal-food-form').style.display = 'flex';
+    openModal('modal-food-form');
   } catch (err) {
     showToast(`Không tải được thông tin món ăn: ${err.message}`, 'error');
   }
@@ -957,7 +957,7 @@ async function viewFoodDetail(id) {
         <p style="font-size: 13px; margin-top: 6px; white-space: pre-line; color: var(--text-secondary);">${escapeHtml(f.cooking_guide || 'Đang cập nhật.')}</p>
       </div>
     `;
-    document.getElementById('modal-detail').style.display = 'flex';
+    openModal('modal-detail');
   } catch (e) {
     showToast(`Không tải được chi tiết: ${e.message}`, 'error');
   }
@@ -1042,7 +1042,7 @@ function openCategoryModal(catId = null) {
     document.getElementById('cat-icon').value = 'restaurant';
     document.getElementById('cat-desc').value = '';
   }
-  document.getElementById('modal-category-form').style.display = 'flex';
+  openModal('modal-category-form');
 }
 
 async function handleSaveCategory(event) {
@@ -1129,7 +1129,7 @@ function openProvinceModal(id) {
   document.getElementById('prov-name').value = p.name || '';
   document.getElementById('prov-region').value = p.region || 'Đồng bằng sông Cửu Long';
   document.getElementById('prov-overview').value = p.specialty_overview || '';
-  document.getElementById('modal-province-form').style.display = 'flex';
+  openModal('modal-province-form');
 }
 
 async function handleSaveProvince(event) {
@@ -1224,7 +1224,7 @@ async function openUploadImageModal() {
   select.innerHTML = allFoodsData.map((f) => `<option value="${f.id}">${escapeHtml(f.name)}</option>`).join('');
   document.getElementById('upload-image-file').value = '';
   document.getElementById('upload-image-caption').value = '';
-  document.getElementById('modal-upload-image').style.display = 'flex';
+  openModal('modal-upload-image');
 }
 
 async function handleUploadImageFromGallery(event) {
@@ -1274,7 +1274,7 @@ function openImagePreview(url, title, subtitle) {
       <p class="text-muted" style="margin-top: 10px; font-size: 13px;">${escapeHtml(subtitle)}</p>
     </div>
   `;
-  document.getElementById('modal-detail').style.display = 'flex';
+  openModal('modal-detail');
 }
 
 // ================= 6. INGREDIENTS CRUD =================
@@ -1357,7 +1357,7 @@ function openIngredientModal(id = null) {
     document.getElementById('ing-type').value = 'Gia vị & Nước chấm';
     document.getElementById('ing-desc').value = '';
   }
-  document.getElementById('modal-ingredient-form').style.display = 'flex';
+  openModal('modal-ingredient-form');
 }
 
 async function handleSaveIngredient(event) {
@@ -1828,7 +1828,7 @@ function openUserEditModal(userId) {
   document.getElementById('edit-user-phone').value = user.phone || '';
   document.getElementById('edit-user-role').value = user.role || 'user';
   document.getElementById('edit-user-active').value = user.is_active ? 'true' : 'false';
-  document.getElementById('modal-user-edit').style.display = 'flex';
+  openModal('modal-user-edit');
 }
 
 async function handleSaveUserEdit(event) {
@@ -2175,10 +2175,37 @@ function showToast(message, type = 'success') {
   const icon = type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check';
   toast.innerHTML = `<i class="fas ${icon}"></i> <span>${escapeHtml(message)}</span>`;
   container.appendChild(toast);
-  setTimeout(() => toast.remove(), 3500);
+  setTimeout(() => {
+    toast.classList.add('toast-leaving');
+    setTimeout(() => toast.remove(), 200);
+  }, 3300);
+}
+
+function openModal(id) {
+  const modal = document.getElementById(id);
+  if (!modal) return;
+  if (modal._closeTimer) {
+    clearTimeout(modal._closeTimer);
+    modal._closeTimer = null;
+  }
+  modal.classList.remove('closing');
+  modal.style.display = 'flex';
 }
 
 function closeModal(id) {
   const modal = document.getElementById(id);
-  if (modal) modal.style.display = 'none';
+  if (!modal || modal.style.display === 'none') return;
+  const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (prefersReduced) {
+    modal.classList.remove('closing');
+    modal.style.display = 'none';
+    return;
+  }
+  modal.classList.add('closing');
+  if (modal._closeTimer) clearTimeout(modal._closeTimer);
+  modal._closeTimer = setTimeout(() => {
+    modal.style.display = 'none';
+    modal.classList.remove('closing');
+    modal._closeTimer = null;
+  }, 180);
 }

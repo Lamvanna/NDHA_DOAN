@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../config/app_theme.dart';
 import '../../providers/food_provider.dart';
+import '../../widgets/app_states.dart';
 import '../../widgets/food_card.dart';
 import '../../widgets/mekong_search_bar.dart';
 import '../../widgets/section_header.dart';
@@ -82,6 +83,7 @@ class _HomeScreenState extends State<HomeScreen> {
               color: AppTheme.primaryGreen,
               onRefresh: () => foodProvider.loadInitialData(),
               child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -227,34 +229,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 8),
                   if (filteredResults.isEmpty)
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
-                      child: Center(
-                        child: Column(
-                          children: [
-                            Icon(
-                              Icons.search_off_rounded,
-                              size: 54,
-                              color: isDark ? Colors.white38 : Colors.grey.shade400,
-                            ),
-                            const SizedBox(height: 10),
-                            Text(
-                              'Không tìm thấy món ăn phù hợp',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 15,
-                                color: isDark ? Colors.white : const Color(0xFF19452D),
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Thử từ khóa khác hoặc bấm Đặt lại để xem toàn bộ.',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: isDark ? Colors.white60 : AppTheme.textMuted,
-                              ),
-                            ),
-                          ],
-                        ),
+                      padding: const EdgeInsets.symmetric(vertical: 24),
+                      child: MekongEmptyState(
+                        icon: Icons.search_off_rounded,
+                        title: 'Không tìm thấy món ăn phù hợp',
+                        subtitle: 'Thử từ khóa khác hoặc bấm Đặt lại để xem toàn bộ.',
+                        actionLabel: 'Đặt lại',
+                        actionIcon: Icons.refresh_rounded,
+                        onAction: _resetInlineSearch,
                       ),
                     )
                   else
@@ -590,41 +572,32 @@ class _HomeScreenState extends State<HomeScreen> {
                 // ==========================================
                 SizedBox(
                   height: 162,
-                  child: featured.isNotEmpty
-                      ? ListView.builder(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          scrollDirection: Axis.horizontal,
-                          itemCount: featured.length,
-                          itemBuilder: (context, index) {
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 4),
-                              child: FoodCard(
-                                food: featured[index],
-                                isHorizontal: true,
-                                width: 136,
-                              ),
-                            );
-                          },
-                        )
-                      : (!foodProvider.isLoading && foodProvider.errorMessage != null)
-                          ? Center(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Text(
-                                    'Không thể tải dữ liệu món ăn',
-                                    style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+                  child: (foodProvider.isLoading && foodProvider.allFoods.isEmpty)
+                      ? const MekongFoodSkeletonStrip()
+                      : featured.isNotEmpty
+                          ? ListView.builder(
+                              physics: const BouncingScrollPhysics(),
+                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              scrollDirection: Axis.horizontal,
+                              itemCount: featured.length,
+                              itemBuilder: (context, index) {
+                                return Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                                  child: FoodCard(
+                                    food: featured[index],
+                                    isHorizontal: true,
+                                    width: 136,
                                   ),
-                                  const SizedBox(height: 8),
-                                  ElevatedButton.icon(
-                                    onPressed: () => foodProvider.loadInitialData(),
-                                    icon: const Icon(Icons.refresh_rounded, size: 18),
-                                    label: const Text('Thử lại'),
-                                  ),
-                                ],
-                              ),
+                                );
+                              },
                             )
-                          : const Center(child: CircularProgressIndicator(color: AppTheme.primaryGreen)),
+                          : (!foodProvider.isLoading && foodProvider.errorMessage != null)
+                              ? MekongErrorState(
+                                  compact: true,
+                                  message: 'Không thể tải dữ liệu món ăn',
+                                  onRetry: () => foodProvider.loadInitialData(),
+                                )
+                              : const MekongFoodSkeletonStrip(),
                 ),
                 const SizedBox(height: 16),
 
@@ -646,17 +619,20 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 6),
                 SizedBox(
                   height: 162,
-                  child: ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    scrollDirection: Axis.horizontal,
-                    itemCount: popular.length,
-                    itemBuilder: (context, index) {
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: FoodCard(food: popular[index], isHorizontal: true, width: 136),
-                      );
-                    },
-                  ),
+                  child: (foodProvider.isLoading && foodProvider.allFoods.isEmpty)
+                      ? const MekongFoodSkeletonStrip()
+                      : ListView.builder(
+                          physics: const BouncingScrollPhysics(),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          scrollDirection: Axis.horizontal,
+                          itemCount: popular.length,
+                          itemBuilder: (context, index) {
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 4),
+                              child: FoodCard(food: popular[index], isHorizontal: true, width: 136),
+                            );
+                          },
+                        ),
                 ),
                 const SizedBox(height: 16),
 
@@ -678,17 +654,20 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 6),
                 SizedBox(
                   height: 162,
-                  child: ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    scrollDirection: Axis.horizontal,
-                    itemCount: khmerDishes.length,
-                    itemBuilder: (context, index) {
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: FoodCard(food: khmerDishes[index], isHorizontal: true, width: 136),
-                      );
-                    },
-                  ),
+                  child: (foodProvider.isLoading && foodProvider.allFoods.isEmpty)
+                      ? const MekongFoodSkeletonStrip()
+                      : ListView.builder(
+                          physics: const BouncingScrollPhysics(),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          scrollDirection: Axis.horizontal,
+                          itemCount: khmerDishes.length,
+                          itemBuilder: (context, index) {
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 4),
+                              child: FoodCard(food: khmerDishes[index], isHorizontal: true, width: 136),
+                            );
+                          },
+                        ),
                 ),
                 const SizedBox(height: 20),
 

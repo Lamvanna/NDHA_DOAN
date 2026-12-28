@@ -6,6 +6,7 @@ import '../models/food_model.dart';
 import '../providers/favorite_provider.dart';
 import '../screens/food_detail/food_detail_screen.dart';
 import '../screens/home/filter_sort_dialog.dart';
+import 'app_states.dart';
 
 class CatalogChipItem {
   final String label;
@@ -450,10 +451,12 @@ class _FoodCatalogViewState extends State<FoodCatalogView> {
                   child: RefreshIndicator(
                     color: AppTheme.primaryGreen,
                     onRefresh: widget.onRefresh ?? () async {},
-                    child: widget.isLoading
-                        ? const Center(child: CircularProgressIndicator(color: AppTheme.primaryGreen))
+                    child: (widget.isLoading && widget.foods.isEmpty)
+                        ? (_isGridView
+                            ? const MekongFoodSkeletonGrid()
+                            : const MekongFoodSkeletonList())
                         : items.isEmpty
-                            ? _buildEmptyState(textColor, mutedColor)
+                            ? _buildEmptyState()
                             : _isGridView
                                 ? GridView.builder(
                                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
@@ -486,43 +489,14 @@ class _FoodCatalogViewState extends State<FoodCatalogView> {
     );
   }
 
-  Widget _buildEmptyState(Color textColor, Color mutedColor) {
-    return Center(
-      child: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.restaurant_outlined, size: 68, color: const Color(0xFF28613F).withOpacity(0.35)),
-              const SizedBox(height: 14),
-              Text(
-                'Không tìm thấy món ăn phù hợp',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: textColor),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Hãy thử thay đổi bộ lọc hoặc xem lại toàn bộ món ăn.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: mutedColor, fontSize: 13),
-              ),
-              if (widget.onReset != null) ...[
-                const SizedBox(height: 18),
-                ElevatedButton.icon(
-                  onPressed: widget.onReset,
-                  icon: const Icon(Icons.refresh_rounded, size: 18, color: Colors.white),
-                  label: const Text('Xem tất cả món ăn', style: TextStyle(color: Colors.white)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF28613F),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
+  Widget _buildEmptyState() {
+    return MekongEmptyState(
+      icon: Icons.restaurant_outlined,
+      title: 'Không tìm thấy món ăn phù hợp',
+      subtitle: 'Hãy thử thay đổi bộ lọc hoặc xem lại toàn bộ món ăn.',
+      actionLabel: widget.onReset != null ? 'Xem tất cả món ăn' : null,
+      actionIcon: Icons.refresh_rounded,
+      onAction: widget.onReset,
     );
   }
 

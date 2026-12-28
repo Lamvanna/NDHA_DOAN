@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="assets/img/logo.png">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <link rel="stylesheet" href="assets/css/admin.css?v=20261228">
+  <link rel="stylesheet" href="assets/css/admin.css?v=20261228b">
 </head>
 <body>
 
@@ -861,7 +861,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h3 id="modal-detail-title">Chi Tiết</h3>
-        <button class="close-btn" onclick="closeModal('modal-detail')">&times;</button>
+        <button class="close-btn" onclick="closeModal('modal-detail')" aria-label="Đóng">&times;</button>
       </div>
       <div id="modal-detail-body"></div>
     </div>
@@ -872,7 +872,7 @@
     <div class="modal-content modal-wide">
       <div class="modal-header">
         <h3 id="food-form-title"><i class="fas fa-plus-circle text-primary"></i> Thêm Món Ăn Mới</h3>
-        <button class="close-btn" onclick="closeModal('modal-food-form')">&times;</button>
+        <button class="close-btn" onclick="closeModal('modal-food-form')" aria-label="Đóng">&times;</button>
       </div>
 
       <div class="modal-tabs" id="food-modal-tabs">
@@ -1005,7 +1005,7 @@
     <div class="modal-content" style="max-width: 500px;">
       <div class="modal-header">
         <h3 id="cat-modal-title">Thêm Danh Mục Mới</h3>
-        <button class="close-btn" onclick="closeModal('modal-category-form')">&times;</button>
+        <button class="close-btn" onclick="closeModal('modal-category-form')" aria-label="Đóng">&times;</button>
       </div>
       <form onsubmit="handleSaveCategory(event)">
         <input type="hidden" id="edit-cat-id" value="">
@@ -1048,7 +1048,7 @@
     <div class="modal-content" style="max-width: 520px;">
       <div class="modal-header">
         <h3>Chỉnh Sửa Thông Tin Tỉnh Thành</h3>
-        <button class="close-btn" onclick="closeModal('modal-province-form')">&times;</button>
+        <button class="close-btn" onclick="closeModal('modal-province-form')" aria-label="Đóng">&times;</button>
       </div>
       <form onsubmit="handleSaveProvince(event)">
         <input type="hidden" id="edit-prov-id" value="">
@@ -1077,7 +1077,7 @@
     <div class="modal-content" style="max-width: 500px;">
       <div class="modal-header">
         <h3 id="ing-modal-title">Thêm Nguyên Liệu Mới</h3>
-        <button class="close-btn" onclick="closeModal('modal-ingredient-form')">&times;</button>
+        <button class="close-btn" onclick="closeModal('modal-ingredient-form')" aria-label="Đóng">&times;</button>
       </div>
       <form onsubmit="handleSaveIngredient(event)">
         <input type="hidden" id="edit-ing-id" value="">
@@ -1113,7 +1113,7 @@
     <div class="modal-content" style="max-width: 500px;">
       <div class="modal-header">
         <h3>Tải Ảnh Món Ăn Lên Thư Viện</h3>
-        <button class="close-btn" onclick="closeModal('modal-upload-image')">&times;</button>
+        <button class="close-btn" onclick="closeModal('modal-upload-image')" aria-label="Đóng">&times;</button>
       </div>
       <form onsubmit="handleUploadImageFromGallery(event)">
         <div class="form-group">
@@ -1156,7 +1156,7 @@
     <div class="modal-content" style="max-width: 500px;">
       <div class="modal-header">
         <h3 id="user-edit-modal-title">Chỉnh Sửa Người Dùng</h3>
-        <button class="close-btn" onclick="closeModal('modal-user-edit')">&times;</button>
+        <button class="close-btn" onclick="closeModal('modal-user-edit')" aria-label="Đóng">&times;</button>
       </div>
       <form onsubmit="handleSaveUserEdit(event)">
         <input type="hidden" id="edit-user-id" value="">
@@ -1209,6 +1209,6 @@
 
   <div id="toast-container"></div>
 
-  <script src="assets/js/admin.js?v=20261228"></script>
+  <script src="assets/js/admin.js?v=20261228b"></script>
 </body>
 </html>

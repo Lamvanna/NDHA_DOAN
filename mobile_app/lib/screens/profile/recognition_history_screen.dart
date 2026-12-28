@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../config/app_theme.dart';
 import '../../config/api_constants.dart';
 import '../../providers/recognition_provider.dart';
+import '../../widgets/app_states.dart';
 import '../ai_recognition/ai_center_screen.dart';
 import '../ai_recognition/recognition_failed_screen.dart';
 import '../ai_recognition/recognition_result_screen.dart';
@@ -18,12 +19,16 @@ class RecognitionHistoryScreen extends StatefulWidget {
 
 class _RecognitionHistoryScreenState extends State<RecognitionHistoryScreen> {
   int? _loadingId;
+  bool _isInitialLoading = true;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<RecognitionProvider>().loadHistory();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await context.read<RecognitionProvider>().loadHistory();
+      if (mounted) {
+        setState(() => _isInitialLoading = false);
+      }
     });
   }
 
@@ -163,49 +168,20 @@ class _RecognitionHistoryScreenState extends State<RecognitionHistoryScreen> {
       body: RefreshIndicator(
         color: AppTheme.primaryGreen,
         onRefresh: () => recogProvider.loadHistory(),
-        child: history.isEmpty
-            ? Center(
-                child: SingleChildScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 90,
-                          height: 90,
-                          decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF1E3326) : AppTheme.primaryLight,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(Icons.history_toggle_off_rounded, size: 50, color: AppTheme.primaryGreen),
-                        ),
-                        const SizedBox(height: 18),
-                        Text(
-                          'Chưa có lịch sử nhận dạng nào',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: textColor),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Hãy chụp ảnh món ăn đầu tiên để lưu lại nhật ký ẩm thực Đồng bằng sông Cửu Long của bạn.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: mutedColor, fontSize: 13, height: 1.4),
-                        ),
-                        const SizedBox(height: 22),
-                        ElevatedButton.icon(
-                          onPressed: () {
-                            Navigator.push(context, MaterialPageRoute(builder: (_) => const AICenterScreen()));
-                          },
-                          icon: const Icon(Icons.camera_alt_rounded, size: 18),
-                          label: const Text('Nhận Dạng Món Ăn Ngay'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              )
-            : ListView.builder(
+        child: (_isInitialLoading && history.isEmpty)
+            ? const MekongFoodSkeletonList()
+            : history.isEmpty
+                ? MekongEmptyState(
+                    icon: Icons.history_toggle_off_rounded,
+                    title: 'Chưa có lịch sử nhận dạng nào',
+                    subtitle: 'Hãy chụp ảnh món ăn đầu tiên để lưu lại nhật ký ẩm thực Đồng bằng sông Cửu Long của bạn.',
+                    actionLabel: 'Nhận Dạng Món Ăn Ngay',
+                    actionIcon: Icons.camera_alt_rounded,
+                    onAction: () {
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => const AICenterScreen()));
+                    },
+                  )
+                : ListView.builder(
                 padding: const EdgeInsets.all(16),
                 itemCount: history.length,
                 itemBuilder: (context, index) {

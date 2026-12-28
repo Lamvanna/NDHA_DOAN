@@ -4,6 +4,7 @@ import '../../config/api_constants.dart';
 import '../../config/app_theme.dart';
 import '../../models/food_model.dart';
 import '../../providers/favorite_provider.dart';
+import '../../widgets/app_states.dart';
 import '../../widgets/notification_bell_button.dart';
 import '../../widgets/user_avatar.dart';
 import '../food_detail/food_detail_screen.dart';
@@ -440,42 +441,24 @@ class _FavoriteFoodsScreenState extends State<FavoriteFoodsScreen> {
                   child: RefreshIndicator(
                     color: AppTheme.primaryGreen,
                     onRefresh: () => favProvider.loadFavorites(),
-                    child: favProvider.isLoading
-                        ? const Center(child: CircularProgressIndicator(color: AppTheme.primaryGreen))
+                    child: (favProvider.isLoading && allFavorites.isEmpty)
+                        ? const MekongFoodSkeletonList()
                         : allFavorites.isEmpty
-                            ? _buildEmptyState(context, isDark, textColor, mutedColor)
+                            ? _buildEmptyState(context, isDark)
                             : filteredFavorites.isEmpty
-                                ? ListView(
-                                    physics: const AlwaysScrollableScrollPhysics(),
-                                    children: [
-                                      const SizedBox(height: 80),
-                                      Column(
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: [
-                                          Icon(Icons.search_off_rounded, size: 54, color: mutedColor),
-                                          const SizedBox(height: 12),
-                                          Text(
-                                            'Không tìm thấy món phù hợp',
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 14.5,
-                                              color: textColor,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 12),
-                                          TextButton(
-                                            onPressed: () {
-                                              _searchController.clear();
-                                              setState(() {
-                                                _searchQuery = '';
-                                                _selectedFilterIndex = 0;
-                                              });
-                                            },
-                                            child: const Text('Xem tất cả món đã lưu'),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
+                                ? MekongEmptyState(
+                                    icon: Icons.search_off_rounded,
+                                    title: 'Không tìm thấy món phù hợp',
+                                    subtitle: 'Thử từ khóa khác hoặc xem lại tất cả món đã lưu.',
+                                    actionLabel: 'Xem tất cả món đã lưu',
+                                    actionIcon: Icons.refresh_rounded,
+                                    onAction: () {
+                                      _searchController.clear();
+                                      setState(() {
+                                        _searchQuery = '';
+                                        _selectedFilterIndex = 0;
+                                      });
+                                    },
                                   )
                                 : ListView.builder(
                                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
@@ -802,60 +785,21 @@ class _FavoriteFoodsScreenState extends State<FavoriteFoodsScreen> {
     );
   }
 
-  Widget _buildEmptyState(
-    BuildContext context,
-    bool isDark,
-    Color textColor,
-    Color mutedColor,
-  ) {
-    return Center(
-      child: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 96,
-                height: 96,
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF3B1E1E) : const Color(0xFFFEECEB),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.favorite_border_rounded, size: 48, color: Color(0xFFEF4444)),
-              ),
-              const SizedBox(height: 18),
-              Text(
-                'Chưa có món ăn yêu thích nào',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: textColor),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Hãy lưu lại những món đặc sản Tây Nam Bộ bạn muốn thử để xem lại bất cứ lúc nào.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: mutedColor, fontSize: 13, height: 1.45),
-              ),
-              const SizedBox(height: 22),
-              ElevatedButton.icon(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const FoodListScreen(initialTitle: 'Khám Phá Món Ăn')),
-                  );
-                },
-                icon: const Icon(Icons.explore_rounded, size: 18, color: Colors.white),
-                label: const Text('Khám Phá Món Ăn Ngay', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF28613F),
-                  padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+  Widget _buildEmptyState(BuildContext context, bool isDark) {
+    return MekongEmptyState(
+      icon: Icons.favorite_border_rounded,
+      iconColor: const Color(0xFFEF4444),
+      badgeColor: isDark ? const Color(0xFF3B1E1E) : const Color(0xFFFEECEB),
+      title: 'Chưa có món ăn yêu thích nào',
+      subtitle: 'Hãy lưu lại những món đặc sản Tây Nam Bộ bạn muốn thử để xem lại bất cứ lúc nào.',
+      actionLabel: 'Khám Phá Món Ăn Ngay',
+      actionIcon: Icons.explore_rounded,
+      onAction: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const FoodListScreen(initialTitle: 'Khám Phá Món Ăn')),
+        );
+      },
     );
   }
 }

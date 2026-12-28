@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../config/app_theme.dart';
+import '../../config/design_tokens.dart';
 import '../../providers/auth_provider.dart';
 import '../main_navigation_screen.dart';
 import 'register_screen.dart';
@@ -19,6 +20,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController(text: 'User@123');
   bool _obscurePassword = true;
   bool _rememberMe = true;
+  String? _inlineError;
 
   @override
   void dispose() {
@@ -29,6 +31,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _submitLogin() async {
     if (!_formKey.currentState!.validate()) return;
+    setState(() => _inlineError = null);
 
     final authProvider = context.read<AuthProvider>();
     final success = await authProvider.login(
@@ -42,12 +45,8 @@ class _LoginScreenState extends State<LoginScreen> {
         MaterialPageRoute(builder: (_) => const MainNavigationScreen()),
       );
     } else if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(authProvider.errorMessage ?? 'Đăng nhập không thành công'),
-          backgroundColor: AppTheme.errorRed,
-        ),
-      );
+      final msg = authProvider.errorMessage ?? 'Đăng nhập không thành công';
+      setState(() => _inlineError = msg);
     }
   }
 
@@ -87,6 +86,7 @@ class _LoginScreenState extends State<LoginScreen> {
       body: SafeArea(
         bottom: false,
         child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -191,6 +191,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       TextFormField(
                         controller: _emailController,
                         keyboardType: TextInputType.emailAddress,
+                        onChanged: (_) {
+                          if (_inlineError != null) setState(() => _inlineError = null);
+                        },
                         style: TextStyle(fontSize: 14.5, color: primaryText),
                         decoration: InputDecoration(
                           hintText: 'Email',
@@ -224,6 +227,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       TextFormField(
                         controller: _passwordController,
                         obscureText: _obscurePassword,
+                        onChanged: (_) {
+                          if (_inlineError != null) setState(() => _inlineError = null);
+                        },
                         style: TextStyle(fontSize: 14.5, color: primaryText),
                         decoration: InputDecoration(
                           hintText: 'Mật khẩu',
@@ -319,7 +325,55 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: AppSpacing.lg),
+
+                      AnimatedSwitcher(
+                        duration: AppMotion.normal,
+                        switchInCurve: AppMotion.curve,
+                        switchOutCurve: AppMotion.curve,
+                        child: _inlineError != null
+                            ? Container(
+                                key: ValueKey(_inlineError),
+                                width: double.infinity,
+                                margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.md,
+                                  vertical: AppSpacing.sm + 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isDark
+                                      ? const Color(0xFF3B1E1E)
+                                      : const Color(0xFFFEECEB),
+                                  borderRadius: AppRadius.mdAll,
+                                  border: Border.all(
+                                    color: AppTheme.errorRed.withValues(alpha: 0.45),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.error_outline_rounded,
+                                      color: AppTheme.errorRed,
+                                      size: 18,
+                                    ),
+                                    const SizedBox(width: AppSpacing.sm),
+                                    Expanded(
+                                      child: Text(
+                                        _inlineError!,
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w500,
+                                          color: isDark
+                                              ? const Color(0xFFFCA5A5)
+                                              : const Color(0xFF991B1B),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
 
                       // Nút "Đăng nhập"
                       SizedBox(
@@ -328,11 +382,11 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: ElevatedButton(
                           onPressed: authProvider.isLoading ? null : _submitLogin,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF1E5033),
+                            backgroundColor: AppTheme.primaryGreen,
                             foregroundColor: Colors.white,
                             elevation: 0,
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
+                              borderRadius: AppRadius.lgAll,
                             ),
                           ),
                           child: authProvider.isLoading

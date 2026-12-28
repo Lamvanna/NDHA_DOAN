@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'design_tokens.dart';
 
 /// Hệ thống thiết kế Nature & Mekong Heritage - Mekong Food AI
 /// Kết hợp màu xanh lá thiên nhiên, trắng kem, cam ấm và nâu đất truyền thống Nam Bộ.
@@ -22,6 +23,13 @@ class AppTheme {
   static const Color textDark = primaryDark;           // Chữ chính đậm màu xanh sẫm
   static const Color cardBg = Colors.white;            // Nền thẻ card
   static const Color khmerPurple = Color(0xFF7B1FA2);  // Màu hoa văn Khmer
+
+  // Dark surface palette
+  static const Color darkBg = Color(0xFF14241B);
+  static const Color darkSurface = Color(0xFF1E3326);
+  static const Color darkBorder = Color(0xFF2A4535);
+  static const Color darkPrimary = Color(0xFF5DB07E);
+  static const Color darkMuted = Color(0xFFA5B2A8);
 
   // Linear Gradients chuẩn Mekong Heritage
   static const LinearGradient primaryGradient = LinearGradient(
@@ -60,6 +68,10 @@ class AppTheme {
 
   // Light Theme
   static ThemeData get lightTheme {
+    final radiusMd = BorderRadius.circular(AppRadius.md);
+    final radiusLg = BorderRadius.circular(AppRadius.lg);
+    final radiusXl = BorderRadius.circular(AppRadius.xl);
+
     return ThemeData(
       useMaterial3: true,
       pageTransitionsTheme: _pageTransitionsTheme,
@@ -70,10 +82,9 @@ class AppTheme {
         onPrimary: Colors.white,
         secondary: earthBrown,
         tertiary: accentOrange,
-        background: creamWhite,
         surface: cardBg,
         onSurface: textDark,
-        onBackground: textDark,
+        error: errorRed,
         brightness: Brightness.light,
       ),
       textTheme: const TextTheme(
@@ -101,7 +112,7 @@ class AppTheme {
         color: cardBg,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: radiusLg,
           side: const BorderSide(color: borderLight, width: 1),
         ),
         margin: EdgeInsets.zero,
@@ -110,54 +121,104 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: primaryGreen,
           foregroundColor: Colors.white,
-          elevation: 2,
-          shadowColor: primaryGreen.withOpacity(0.35),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+          elevation: 0,
+          shadowColor: primaryGreen.withValues(alpha: 0.25),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xl,
+            vertical: AppSpacing.md + 2,
+          ),
+          shape: RoundedRectangleBorder(borderRadius: radiusMd),
+          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: primaryGreen,
           side: const BorderSide(color: primaryGreen, width: 1.5),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg + 4,
+            vertical: AppSpacing.md,
+          ),
+          shape: RoundedRectangleBorder(borderRadius: radiusMd),
           textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.md + 2,
+        ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: radiusMd,
           borderSide: const BorderSide(color: borderLight),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: radiusMd,
           borderSide: const BorderSide(color: borderLight),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: primaryGreen, width: 2),
+          borderRadius: radiusMd,
+          borderSide: const BorderSide(color: primaryGreen, width: 1.8),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: radiusMd,
           borderSide: const BorderSide(color: errorRed, width: 1.5),
         ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: radiusMd,
+          borderSide: const BorderSide(color: errorRed, width: 1.8),
+        ),
         hintStyle: const TextStyle(color: textMuted, fontSize: 14),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: cardBg,
+        surfaceTintColor: Colors.transparent,
+        elevation: 4,
+        shape: RoundedRectangleBorder(borderRadius: radiusXl),
+        titleTextStyle: const TextStyle(
+          color: primaryDark,
+          fontSize: 18,
+          fontWeight: FontWeight.w800,
+        ),
+        contentTextStyle: const TextStyle(
+          color: textMuted,
+          fontSize: 14,
+          height: 1.4,
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: cardBg,
+        surfaceTintColor: Colors.transparent,
+        elevation: 6,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: primaryDark,
+        contentTextStyle: const TextStyle(
+          color: Colors.white,
+          fontSize: 13.5,
+          fontWeight: FontWeight.w500,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: radiusMd),
+        elevation: 3,
+        insetPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.md,
+        ),
       ),
     );
   }
 
   // Dark Theme
   static ThemeData get darkTheme {
-    const darkSurface = Color(0xFF1E3326);
-    const darkBg = Color(0xFF14241B);
-    const darkBorder = Color(0xFF2A4535);
-    const darkPrimary = Color(0xFF5DB07E);
-    const darkMuted = Color(0xFFA5B2A8);
+    final radiusMd = BorderRadius.circular(AppRadius.md);
+    final radiusLg = BorderRadius.circular(AppRadius.lg);
+    final radiusXl = BorderRadius.circular(AppRadius.xl);
 
     return ThemeData(
       useMaterial3: true,
@@ -171,6 +232,7 @@ class AppTheme {
         tertiary: accentOrange,
         surface: darkSurface,
         onSurface: Colors.white,
+        error: errorRed,
         brightness: Brightness.dark,
       ),
       textTheme: const TextTheme(
@@ -187,13 +249,18 @@ class AppTheme {
         elevation: 0,
         centerTitle: true,
         iconTheme: IconThemeData(color: Colors.white),
-        titleTextStyle: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+        titleTextStyle: TextStyle(
+          color: Colors.white,
+          fontSize: 18,
+          fontWeight: FontWeight.bold,
+          letterSpacing: -0.2,
+        ),
       ),
       cardTheme: CardThemeData(
         color: darkSurface,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: radiusLg,
           side: const BorderSide(color: darkBorder, width: 1),
         ),
         margin: EdgeInsets.zero,
@@ -202,45 +269,100 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: primaryGreen,
           foregroundColor: Colors.white,
-          elevation: 2,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xl,
+            vertical: AppSpacing.md + 2,
+          ),
+          shape: RoundedRectangleBorder(borderRadius: radiusMd),
+          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: darkPrimary,
           side: const BorderSide(color: darkPrimary, width: 1.5),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg + 4,
+            vertical: AppSpacing.md,
+          ),
+          shape: RoundedRectangleBorder(borderRadius: radiusMd),
           textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: darkSurface,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.md + 2,
+        ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: radiusMd,
           borderSide: const BorderSide(color: darkBorder),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: radiusMd,
           borderSide: const BorderSide(color: darkBorder),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: darkPrimary, width: 2),
+          borderRadius: radiusMd,
+          borderSide: const BorderSide(color: darkPrimary, width: 1.8),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: radiusMd,
           borderSide: const BorderSide(color: errorRed, width: 1.5),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: radiusMd,
+          borderSide: const BorderSide(color: errorRed, width: 1.8),
         ),
         hintStyle: const TextStyle(color: darkMuted, fontSize: 14),
         labelStyle: const TextStyle(color: darkMuted),
         prefixIconColor: darkMuted,
         suffixIconColor: darkMuted,
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: darkSurface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 6,
+        shape: RoundedRectangleBorder(borderRadius: radiusXl),
+        titleTextStyle: const TextStyle(
+          color: Colors.white,
+          fontSize: 18,
+          fontWeight: FontWeight.w800,
+        ),
+        contentTextStyle: const TextStyle(
+          color: darkMuted,
+          fontSize: 14,
+          height: 1.4,
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: darkSurface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 8,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: darkSurface,
+        contentTextStyle: const TextStyle(
+          color: Colors.white,
+          fontSize: 13.5,
+          fontWeight: FontWeight.w500,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: radiusMd,
+          side: const BorderSide(color: darkBorder),
+        ),
+        elevation: 4,
+        insetPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.md,
+        ),
       ),
     );
   }
